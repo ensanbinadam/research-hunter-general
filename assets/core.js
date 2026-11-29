@@ -277,8 +277,10 @@
     if (!options || typeof options !== 'object' || Array.isArray(options)) throw Error('إعدادات البحث يجب أن تكون كائنًا صالحًا.');
     if (options.accounts == null && options.account && (typeof options.account !== 'string' || !/^@?[a-zA-Z0-9_]{1,15}$/.test(options.account))) throw Error('اسم حساب X غير صالح. استخدم حقل الحسابات لإضافة عدة أسماء.');
     const accounts = parseAccounts(options.accounts ?? options.account ?? '');
-    const result = { platform: normalizePlatform(options.platform), batchSize: Number(options.batchSize ?? 8), language: options.language || 'all', type: options.type || 'latest', since: options.since || '', until: options.until || '', accounts, account: accounts.length === 1 ? accounts[0] : '', exclude: options.exclude || '', required: options.required || '', match: options.match || 'exact', noReplies: !!options.noReplies, noReposts: !!options.noReposts };
+    const result = { platform: normalizePlatform(options.platform), batchSize: Number(options.batchSize ?? 8), videoBatchSize: Number(options.videoBatchSize ?? 1), language: options.language || 'all', type: options.type || 'latest', since: options.since || '', until: options.until || '', accounts, account: accounts.length === 1 ? accounts[0] : '', exclude: options.exclude || '', required: options.required || '', match: options.match || 'exact', noReplies: !!options.noReplies, noReposts: !!options.noReposts };
     if (!Number.isInteger(result.batchSize) || result.batchSize < 1 || result.batchSize > 20) throw Error('عدد عبارات الدفعة يجب أن يكون من 1 إلى 20.');
+    // Missing values must preserve pre-1.1 sessions: one term per video round.
+    if (!Number.isInteger(result.videoBatchSize) || result.videoBatchSize < 1 || result.videoBatchSize > 20) throw Error('عدد مصطلحات دفعة يوتيوب وتيك توك يجب أن يكون من 1 إلى 20.');
     if (!['all', 'ar', 'en'].includes(result.language) || !['latest', 'top', 'users', 'media', 'lists'].includes(result.type)) throw Error('إعدادات البحث غير صالحة.');
     for (const name of ['since', 'until']) if (result[name] && (!/^\d{4}-\d{2}-\d{2}$/.test(result[name]) || !Number.isFinite(Date.parse(result[name])) || new Date(result[name]).toISOString().slice(0, 10) !== result[name])) throw Error('أدخل تاريخًا صحيحًا.');
     if (result.since && result.until && result.since >= result.until) throw Error('تاريخ النهاية يجب أن يأتي بعد تاريخ البداية؛ يوم النهاية غير مشمول.');
@@ -306,13 +308,24 @@
     if (options.platform !== 'x' || options.type === 'lists') {
       const listTerms = unique(terms);
       if (options.platform !== 'x' && listTerms.length > 2000) throw Error('اختر حتى 2000 عبارة للبحث في جلسة واحدة، أو حدّد تصنيفات أقل. بقيت مكتبتك كاملة دون حذف.');
-      const batches = listTerms.map(term => {
-        // Each non-X platform gets one plain phrase; X-only filters stay stored.
-        const query = cleanText(term), url = searchUrl(query, options.type, options.platform);
-        if (!query) throw Error('توجد عبارة فارغة بعد تنظيف علامات الاستعلام.');
-        if (query.length > 380 || url.length > 3500) throw Error('إحدى عبارات البحث أطول من حد الجولة. اختصرها؛ لم تُحذف أي عبارة.');
-        return { terms: [term], query, url };
-      });
+      const size = options.platform === 'x' ? 1 : options.videoBatchSize;
+      const makeBatch = items => {
+        // Plain text grouping preserves # and _; it does not claim Boolean OR.
+        const query = items.map(cleanText).join(' ');
+        return { terms: items, query, url: searchUrl(query, options.type, options.platform) };
+      };
+      const batches = []; let current = [];
+      for (const term of listTerms) {
+        const single = makeBatch([term]);
+        if (!single.query) throw Error('توجد عبارة فارغة بعد تنظيف علامات الاستعلام.');
+        if (single.query.length > 380 || single.url.length > 3500) throw Error('إحدى عبارات البحث أطول من حد الجولة. اختصرها؛ لم تُحذف أي عبارة.');
+        const next = [...current, term], candidate = makeBatch(next);
+        if (next.length > size || candidate.query.length > 380 || candidate.url.length > 3500) {
+          if (current.length) batches.push(makeBatch(current));
+          current = [term];
+        } else current = next;
+      }
+      if (current.length) batches.push(makeBatch(current));
       return { options, terms: listTerms, batches };
     }
     const accountQuery = options.accounts.map(h => 'from:' + h).join(' OR ');

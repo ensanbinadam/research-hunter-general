@@ -83,14 +83,14 @@
     }
     if (!visible.length) { const empty = node('div', 'empty-state'); empty.append(node('h3', '', state.categories.length ? 'لم نجد تصنيفًا بهذا البحث' : 'ابدأ مكتبتك الأولى'), node('p', '', state.categories.length ? 'جرّب اسمًا أو عبارة أخرى.' : 'أضف تصنيفًا أو استورد ملف JSON من مكتبة التصنيفات.')); list.append(empty); }
   }
-  const searchFields = { searchPlatform: 'platform', resultType: 'type', searchLanguage: 'language', batchSize: 'batchSize', since: 'since', until: 'until', account: 'accounts', searchExclude: 'exclude', requiredTerms: 'required', matchMode: 'match', noReplies: 'noReplies', noReposts: 'noReposts' };
+  const searchFields = { searchPlatform: 'platform', resultType: 'type', searchLanguage: 'language', batchSize: 'batchSize', videoBatchSize: 'videoBatchSize', since: 'since', until: 'until', account: 'accounts', searchExclude: 'exclude', requiredTerms: 'required', matchMode: 'match', noReplies: 'noReplies', noReposts: 'noReposts' };
   function syncSearchFields() { if (state.options.type === 'lists') state.options = C.editableOptions(state.options); for (const [field, name] of Object.entries(searchFields)) { if ($(field).type === 'checkbox') $(field).checked = state.options[name]; else $(field).value = Array.isArray(state.options[name]) ? state.options[name].join(', ') : state.options[name]; } $('extraTerms').value = state.extra; }
   function renderFilterIndicators() {
     const activeCount = C.countActiveFilters(state.options, state.extra);
     const badge = $('activeFiltersBadge');
     badge.textContent = activeCount === 1 ? '1 مفعّل' : `${activeCount} مفعّلة`;
     badge.hidden = !activeCount;
-    const isDefault = !activeCount && state.options.type === 'latest' && state.options.language === 'all' && Number(state.options.batchSize) === 8;
+    const isDefault = !activeCount && (state.options.platform !== 'x' ? Number(state.options.videoBatchSize) === 1 : state.options.type === 'latest' && state.options.language === 'all' && Number(state.options.batchSize) === 8);
     $('resetFilters').disabled = isDefault;
   }
   function planned() { const collected = C.collectTerms(state.categories, state.selected, state.extra); return { ...C.buildPlan(collected.terms, state.options), duplicates: collected.duplicates }; }
@@ -98,8 +98,9 @@
     clearTimeout(planTimer); let plan = null;
     const general = state.options.platform !== 'x';
     $('xSearchSettings').hidden = general;
-    for (const [field, name] of Object.entries(searchFields)) if (name !== 'platform') $(field).disabled = general;
-    $('platformSearchHint').textContent = general ? `البحث في ${C.platformLabel(state.options.platform)}: جولة مستقلة لكل عبارة. افتح النتائج ثم استخدم مرشحات المنصة هناك. تبقى مرشحات X محفوظة عند العودة، ولا تُطبّق هنا.` : 'بحث X يجمع العبارات في دفعات ويطبّق مرشحاته. تُفتح النتائج بروابط مستقلة عند اختيارك.';
+    $('videoSearchSettings').hidden = !general;
+    for (const [field, name] of Object.entries(searchFields)) if (name !== 'platform') $(field).disabled = name === 'videoBatchSize' ? !general : general;
+    $('platformSearchHint').textContent = general ? `البحث في ${C.platformLabel(state.options.platform)}: اختر عدد المصطلحات في الدفعة، أو 1 لبحث مستقل لكل عبارة أو هاشتاق. تبقى مرشحات X محفوظة عند العودة، ولا تُطبّق هنا.` : 'بحث X يجمع العبارات في دفعات ويطبّق مرشحاته. تُفتح النتائج بروابط مستقلة عند اختيارك.';
     renderFilterIndicators();
     try { plan = planned(); $('planTerms').textContent = plan.terms.length; $('planBatches').textContent = plan.batches.length; $('planDuplicates').textContent = plan.duplicates; $('planError').hidden = true; $('startSearch').disabled = !plan.terms.length; }
     catch (e) { const terms = C.collectTerms(state.categories, state.selected, state.extra); $('planTerms').textContent = terms.terms.length; $('planDuplicates').textContent = terms.duplicates; $('planBatches').textContent = '—'; $('planError').textContent = e.message; $('planError').hidden = false; $('startSearch').disabled = true; }
@@ -109,7 +110,7 @@
   function savedPlan() { if (sessionPlanSource !== state.session) { sessionPlan = state.session ? C.buildPlan(state.session.terms, state.session.options) : null; sessionPlanSource = state.session; } return sessionPlan; }
   function sessionOptionsSummary(opts) {
     const platform = opts.platform || 'x';
-    if (platform !== 'x') return C.platformLabel(platform) + ' · عبارة مستقلة لكل جولة';
+    if (platform !== 'x') return C.platformLabel(platform) + (opts.videoBatchSize > 1 ? ` · الحد الأقصى للدفعة: ${opts.videoBatchSize} · بحث مجمّع` : ' · مصطلح مستقل لكل جولة');
     if (opts.type === 'lists') return 'أرشيف بحث قوائم سابق · أُوقف هذا الخيار للبحث الجديد';
     const parts = ['X'];
     if (opts.language && opts.language !== 'all') parts.push('اللغة: ' + langLabel(opts.language));
@@ -431,11 +432,11 @@
     if (opener && opener.isConnected && typeof opener.focus === 'function' && !opener.closest('[hidden]')) opener.focus();
   });
   $('confirmAction').addEventListener('click', () => { const entry = pendingConfirm; pendingConfirm = null; closeDialog('confirmDialog'); try { if (entry?.action) entry.action(); } catch (error) { toast(error.message || 'تعذر إتمام العملية. لم نتابع الاستبدال.'); } });
-  for (const [field, name] of Object.entries(searchFields)) $(field).addEventListener('change', () => { state.options[name] = $(field).type === 'checkbox' ? $(field).checked : name === 'batchSize' ? Number($(field).value) : $(field).value; renderPlan(); scheduleSave(); });
+  for (const [field, name] of Object.entries(searchFields)) $(field).addEventListener('change', () => { state.options[name] = $(field).type === 'checkbox' ? $(field).checked : ['batchSize', 'videoBatchSize'].includes(name) ? Number($(field).value) : $(field).value; renderPlan(); scheduleSave(); });
   // Text filters update without waiting for blur.
   for (const field of ['account', 'searchExclude', 'requiredTerms']) $(field).addEventListener('input', () => { state.options[searchFields[field]] = $(field).value; schedulePlan(); scheduleSave(); });
   $('extraTerms').addEventListener('input', () => { state.extra = $('extraTerms').value; schedulePlan(); scheduleSave(); });
-  $('resetFilters').addEventListener('click', () => { state.options = C.normalizeOptions({ platform: state.options.platform }); state.extra = ''; lastValidOptions = C.normalizeOptions(state.options); syncSearchFields(); renderPlan(); scheduleSave(); toast('أُعيد ضبط مرشحات البحث.'); });
+  $('resetFilters').addEventListener('click', () => { state.options = state.options.platform !== 'x' ? C.normalizeOptions({ ...state.options, videoBatchSize: 1 }) : C.normalizeOptions({ platform: 'x', videoBatchSize: state.options.videoBatchSize }); state.extra = ''; lastValidOptions = C.normalizeOptions(state.options); syncSearchFields(); renderPlan(); scheduleSave(); toast('أُعيد ضبط مرشحات البحث.'); });
   $('categoryFilter').addEventListener('input', renderChoices); $('libraryFilter').addEventListener('input', renderLibrary); $('libraryStatusFilter').addEventListener('change', renderLibrary);
   $('selectVisible').addEventListener('click', () => { state.selected = [...new Set([...state.selected, ...filteredCategories($('categoryFilter').value).map(c => c.id)])]; changed(); });
   $('clearSelection').addEventListener('click', () => { state.selected = []; changed(); });

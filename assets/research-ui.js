@@ -190,6 +190,7 @@
       ['match', 'مطابقة العبارة', [['exact', 'عبارة دقيقة بالترتيب'], ['words', 'كل كلمات العبارة بأي ترتيب']]],
       ['type', 'عرض النتائج', [['latest', 'الأحدث'], ['top', 'الأبرز'], ['users', 'الحسابات'], ['media', 'الوسائط']]],
       ['batchSize', 'عبارات في الدفعة', [['4', '4'], ['8', '8'], ['12', '12'], ['20', '20']]],
+      ['videoBatchSize', 'مصطلحات في دفعة يوتيوب وتيك توك', Array.from({ length: 20 }, (_, i) => [String(i + 1), i ? String(i + 1) : '1 (بحث فردي)'])],
       ['noReplies', 'استبعاد الردود', 'checkbox'], ['noReposts', 'استبعاد إعادة النشر', 'checkbox']
     ];
     for (const [name, label, type] of presetSchema) {
@@ -200,15 +201,16 @@
       if (name === 'accounts') input.dir = 'ltr'; if (name === 'required') input.maxLength = 500;
       if (type === 'checkbox') field.classList.add('preset-check'); field.append(caption, input); $('presetFields').append(field);
     }
-    const presetPlatformHint = node('p', 'platform-note', 'في يوتيوب وتيك توك يُفتح بحث مستقل لكل عبارة؛ المرشحات داخل المنصة، وإعدادات X تبقى محفوظة.');
+    const presetPlatformHint = node('p', 'platform-note', 'في يوتيوب وتيك توك تُجمع مصطلحات الدفعة بمسافات، مع بقاء # والشرطة السفلية للهاشتاقات. هذا بحث موضوعي؛ لا يضمن ظهور كل البدائل. اختر 1 لفحص كل مصطلح مستقلًا. قد تُقسّم الدفعة لحماية طول الرابط؛ تبقى إعدادات X محفوظة.');
     $('presetFields').after(presetPlatformHint);
     function syncPresetPlatform() {
       const general = $('preset_platform').value !== 'x';
       for (const [name] of presetSchema) if (name !== 'platform') {
-        const input = $('preset_' + name); input.disabled = general;
-        if (input.parentElement) input.parentElement.hidden = general;
+        const input = $('preset_' + name), hidden = name === 'videoBatchSize' ? !general : general; input.disabled = hidden;
+        if (input.parentElement) input.parentElement.hidden = hidden;
       }
       presetPlatformHint.hidden = !general;
+      $('presetXHint').hidden = general;
     }
     $('preset_platform').addEventListener('change', syncPresetPlatform);
     function preset(id) {
