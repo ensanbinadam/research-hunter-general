@@ -1,0 +1,14 @@
+{
+  "name": "research-hunter-general",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Independent Arabic category library and native X, YouTube and TikTok search",
+  "scripts": {
+    "test": "node --test tests/*.test.cjs",
+    "build": "node scripts/build.cjs",
+    "dev": "node scripts/serve.cjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
