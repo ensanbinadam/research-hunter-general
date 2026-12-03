@@ -1,6 +1,6 @@
 {
   "name": "research-hunter-general",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Independent Arabic category library and native X, YouTube and TikTok search",
   "scripts": {
