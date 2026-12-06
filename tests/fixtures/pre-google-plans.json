@@ -1,0 +1,589 @@
+[
+  {
+    "options": {
+      "platform": "x",
+      "batchSize": 4,
+      "accounts": [
+        "math_demo"
+      ],
+      "language": "ar",
+      "since": "2026-01-01",
+      "exclude": "إعلان",
+      "required": "تعليم"
+    },
+    "terms": [
+      "تعليم الرياضيات",
+      "#رياضيات",
+      "شرح الكسور",
+      "3.5 turbo",
+      "A&B + 25%"
+    ],
+    "batches": [
+      {
+        "terms": [
+          "تعليم الرياضيات",
+          "#رياضيات",
+          "شرح الكسور",
+          "3.5 turbo"
+        ],
+        "query": "(\"تعليم الرياضيات\" OR #رياضيات OR \"شرح الكسور\" OR \"3.5 turbo\") lang:ar from:math_demo since:2026-01-01 \"تعليم\" -\"إعلان\"",
+        "url": "https://x.com/search?q=%28%22%D8%AA%D8%B9%D9%84%D9%8A%D9%85+%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA%22+OR+%23%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA+OR+%22%D8%B4%D8%B1%D8%AD+%D8%A7%D9%84%D9%83%D8%B3%D9%88%D8%B1%22+OR+%223.5+turbo%22%29+lang%3Aar+from%3Amath_demo+since%3A2026-01-01+%22%D8%AA%D8%B9%D9%84%D9%8A%D9%85%22+-%22%D8%A5%D8%B9%D9%84%D8%A7%D9%86%22&src=typed_query&f=live"
+      },
+      {
+        "terms": [
+          "A&B + 25%"
+        ],
+        "query": "(\"A&B + 25%\") lang:ar from:math_demo since:2026-01-01 \"تعليم\" -\"إعلان\"",
+        "url": "https://x.com/search?q=%28%22A%26B+%2B+25%25%22%29+lang%3Aar+from%3Amath_demo+since%3A2026-01-01+%22%D8%AA%D8%B9%D9%84%D9%8A%D9%85%22+-%22%D8%A5%D8%B9%D9%84%D8%A7%D9%86%22&src=typed_query&f=live"
+      }
+    ]
+  },
+  {
+    "options": {
+      "platform": "x",
+      "batchSize": 4,
+      "videoBatchSize": 1,
+      "accounts": [
+        "math_demo"
+      ],
+      "language": "ar",
+      "since": "2026-01-01",
+      "exclude": "إعلان",
+      "required": "تعليم"
+    },
+    "terms": [
+      "تعليم الرياضيات",
+      "#رياضيات",
+      "شرح الكسور",
+      "3.5 turbo",
+      "A&B + 25%"
+    ],
+    "batches": [
+      {
+        "terms": [
+          "تعليم الرياضيات",
+          "#رياضيات",
+          "شرح الكسور",
+          "3.5 turbo"
+        ],
+        "query": "(\"تعليم الرياضيات\" OR #رياضيات OR \"شرح الكسور\" OR \"3.5 turbo\") lang:ar from:math_demo since:2026-01-01 \"تعليم\" -\"إعلان\"",
+        "url": "https://x.com/search?q=%28%22%D8%AA%D8%B9%D9%84%D9%8A%D9%85+%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA%22+OR+%23%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA+OR+%22%D8%B4%D8%B1%D8%AD+%D8%A7%D9%84%D9%83%D8%B3%D9%88%D8%B1%22+OR+%223.5+turbo%22%29+lang%3Aar+from%3Amath_demo+since%3A2026-01-01+%22%D8%AA%D8%B9%D9%84%D9%8A%D9%85%22+-%22%D8%A5%D8%B9%D9%84%D8%A7%D9%86%22&src=typed_query&f=live"
+      },
+      {
+        "terms": [
+          "A&B + 25%"
+        ],
+        "query": "(\"A&B + 25%\") lang:ar from:math_demo since:2026-01-01 \"تعليم\" -\"إعلان\"",
+        "url": "https://x.com/search?q=%28%22A%26B+%2B+25%25%22%29+lang%3Aar+from%3Amath_demo+since%3A2026-01-01+%22%D8%AA%D8%B9%D9%84%D9%8A%D9%85%22+-%22%D8%A5%D8%B9%D9%84%D8%A7%D9%86%22&src=typed_query&f=live"
+      }
+    ]
+  },
+  {
+    "options": {
+      "platform": "x",
+      "batchSize": 4,
+      "videoBatchSize": 3,
+      "accounts": [
+        "math_demo"
+      ],
+      "language": "ar",
+      "since": "2026-01-01",
+      "exclude": "إعلان",
+      "required": "تعليم"
+    },
+    "terms": [
+      "تعليم الرياضيات",
+      "#رياضيات",
+      "شرح الكسور",
+      "3.5 turbo",
+      "A&B + 25%"
+    ],
+    "batches": [
+      {
+        "terms": [
+          "تعليم الرياضيات",
+          "#رياضيات",
+          "شرح الكسور",
+          "3.5 turbo"
+        ],
+        "query": "(\"تعليم الرياضيات\" OR #رياضيات OR \"شرح الكسور\" OR \"3.5 turbo\") lang:ar from:math_demo since:2026-01-01 \"تعليم\" -\"إعلان\"",
+        "url": "https://x.com/search?q=%28%22%D8%AA%D8%B9%D9%84%D9%8A%D9%85+%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA%22+OR+%23%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA+OR+%22%D8%B4%D8%B1%D8%AD+%D8%A7%D9%84%D9%83%D8%B3%D9%88%D8%B1%22+OR+%223.5+turbo%22%29+lang%3Aar+from%3Amath_demo+since%3A2026-01-01+%22%D8%AA%D8%B9%D9%84%D9%8A%D9%85%22+-%22%D8%A5%D8%B9%D9%84%D8%A7%D9%86%22&src=typed_query&f=live"
+      },
+      {
+        "terms": [
+          "A&B + 25%"
+        ],
+        "query": "(\"A&B + 25%\") lang:ar from:math_demo since:2026-01-01 \"تعليم\" -\"إعلان\"",
+        "url": "https://x.com/search?q=%28%22A%26B+%2B+25%25%22%29+lang%3Aar+from%3Amath_demo+since%3A2026-01-01+%22%D8%AA%D8%B9%D9%84%D9%8A%D9%85%22+-%22%D8%A5%D8%B9%D9%84%D8%A7%D9%86%22&src=typed_query&f=live"
+      }
+    ]
+  },
+  {
+    "options": {
+      "platform": "x",
+      "batchSize": 4,
+      "videoBatchSize": 20,
+      "accounts": [
+        "math_demo"
+      ],
+      "language": "ar",
+      "since": "2026-01-01",
+      "exclude": "إعلان",
+      "required": "تعليم"
+    },
+    "terms": [
+      "تعليم الرياضيات",
+      "#رياضيات",
+      "شرح الكسور",
+      "3.5 turbo",
+      "A&B + 25%"
+    ],
+    "batches": [
+      {
+        "terms": [
+          "تعليم الرياضيات",
+          "#رياضيات",
+          "شرح الكسور",
+          "3.5 turbo"
+        ],
+        "query": "(\"تعليم الرياضيات\" OR #رياضيات OR \"شرح الكسور\" OR \"3.5 turbo\") lang:ar from:math_demo since:2026-01-01 \"تعليم\" -\"إعلان\"",
+        "url": "https://x.com/search?q=%28%22%D8%AA%D8%B9%D9%84%D9%8A%D9%85+%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA%22+OR+%23%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA+OR+%22%D8%B4%D8%B1%D8%AD+%D8%A7%D9%84%D9%83%D8%B3%D9%88%D8%B1%22+OR+%223.5+turbo%22%29+lang%3Aar+from%3Amath_demo+since%3A2026-01-01+%22%D8%AA%D8%B9%D9%84%D9%8A%D9%85%22+-%22%D8%A5%D8%B9%D9%84%D8%A7%D9%86%22&src=typed_query&f=live"
+      },
+      {
+        "terms": [
+          "A&B + 25%"
+        ],
+        "query": "(\"A&B + 25%\") lang:ar from:math_demo since:2026-01-01 \"تعليم\" -\"إعلان\"",
+        "url": "https://x.com/search?q=%28%22A%26B+%2B+25%25%22%29+lang%3Aar+from%3Amath_demo+since%3A2026-01-01+%22%D8%AA%D8%B9%D9%84%D9%8A%D9%85%22+-%22%D8%A5%D8%B9%D9%84%D8%A7%D9%86%22&src=typed_query&f=live"
+      }
+    ]
+  },
+  {
+    "options": {
+      "platform": "youtube",
+      "batchSize": 4,
+      "accounts": [
+        "math_demo"
+      ],
+      "language": "ar",
+      "since": "2026-01-01",
+      "exclude": "إعلان",
+      "required": "تعليم"
+    },
+    "terms": [
+      "تعليم الرياضيات",
+      "#رياضيات",
+      "شرح الكسور",
+      "3.5 turbo",
+      "A&B + 25%"
+    ],
+    "batches": [
+      {
+        "terms": [
+          "تعليم الرياضيات"
+        ],
+        "query": "تعليم الرياضيات",
+        "url": "https://www.youtube.com/results?search_query=%D8%AA%D8%B9%D9%84%D9%8A%D9%85+%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA"
+      },
+      {
+        "terms": [
+          "#رياضيات"
+        ],
+        "query": "#رياضيات",
+        "url": "https://www.youtube.com/results?search_query=%23%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA"
+      },
+      {
+        "terms": [
+          "شرح الكسور"
+        ],
+        "query": "شرح الكسور",
+        "url": "https://www.youtube.com/results?search_query=%D8%B4%D8%B1%D8%AD+%D8%A7%D9%84%D9%83%D8%B3%D9%88%D8%B1"
+      },
+      {
+        "terms": [
+          "3.5 turbo"
+        ],
+        "query": "3.5 turbo",
+        "url": "https://www.youtube.com/results?search_query=3.5+turbo"
+      },
+      {
+        "terms": [
+          "A&B + 25%"
+        ],
+        "query": "A&B + 25%",
+        "url": "https://www.youtube.com/results?search_query=A%26B+%2B+25%25"
+      }
+    ]
+  },
+  {
+    "options": {
+      "platform": "youtube",
+      "batchSize": 4,
+      "videoBatchSize": 1,
+      "accounts": [
+        "math_demo"
+      ],
+      "language": "ar",
+      "since": "2026-01-01",
+      "exclude": "إعلان",
+      "required": "تعليم"
+    },
+    "terms": [
+      "تعليم الرياضيات",
+      "#رياضيات",
+      "شرح الكسور",
+      "3.5 turbo",
+      "A&B + 25%"
+    ],
+    "batches": [
+      {
+        "terms": [
+          "تعليم الرياضيات"
+        ],
+        "query": "تعليم الرياضيات",
+        "url": "https://www.youtube.com/results?search_query=%D8%AA%D8%B9%D9%84%D9%8A%D9%85+%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA"
+      },
+      {
+        "terms": [
+          "#رياضيات"
+        ],
+        "query": "#رياضيات",
+        "url": "https://www.youtube.com/results?search_query=%23%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA"
+      },
+      {
+        "terms": [
+          "شرح الكسور"
+        ],
+        "query": "شرح الكسور",
+        "url": "https://www.youtube.com/results?search_query=%D8%B4%D8%B1%D8%AD+%D8%A7%D9%84%D9%83%D8%B3%D9%88%D8%B1"
+      },
+      {
+        "terms": [
+          "3.5 turbo"
+        ],
+        "query": "3.5 turbo",
+        "url": "https://www.youtube.com/results?search_query=3.5+turbo"
+      },
+      {
+        "terms": [
+          "A&B + 25%"
+        ],
+        "query": "A&B + 25%",
+        "url": "https://www.youtube.com/results?search_query=A%26B+%2B+25%25"
+      }
+    ]
+  },
+  {
+    "options": {
+      "platform": "youtube",
+      "batchSize": 4,
+      "videoBatchSize": 3,
+      "accounts": [
+        "math_demo"
+      ],
+      "language": "ar",
+      "since": "2026-01-01",
+      "exclude": "إعلان",
+      "required": "تعليم"
+    },
+    "terms": [
+      "تعليم الرياضيات",
+      "#رياضيات",
+      "شرح الكسور",
+      "3.5 turbo",
+      "A&B + 25%"
+    ],
+    "batches": [
+      {
+        "terms": [
+          "تعليم الرياضيات",
+          "#رياضيات",
+          "شرح الكسور"
+        ],
+        "query": "تعليم الرياضيات #رياضيات شرح الكسور",
+        "url": "https://www.youtube.com/results?search_query=%D8%AA%D8%B9%D9%84%D9%8A%D9%85+%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA+%23%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA+%D8%B4%D8%B1%D8%AD+%D8%A7%D9%84%D9%83%D8%B3%D9%88%D8%B1"
+      },
+      {
+        "terms": [
+          "3.5 turbo",
+          "A&B + 25%"
+        ],
+        "query": "3.5 turbo A&B + 25%",
+        "url": "https://www.youtube.com/results?search_query=3.5+turbo+A%26B+%2B+25%25"
+      }
+    ]
+  },
+  {
+    "options": {
+      "platform": "youtube",
+      "batchSize": 4,
+      "videoBatchSize": 20,
+      "accounts": [
+        "math_demo"
+      ],
+      "language": "ar",
+      "since": "2026-01-01",
+      "exclude": "إعلان",
+      "required": "تعليم"
+    },
+    "terms": [
+      "تعليم الرياضيات",
+      "#رياضيات",
+      "شرح الكسور",
+      "3.5 turbo",
+      "A&B + 25%"
+    ],
+    "batches": [
+      {
+        "terms": [
+          "تعليم الرياضيات",
+          "#رياضيات",
+          "شرح الكسور",
+          "3.5 turbo",
+          "A&B + 25%"
+        ],
+        "query": "تعليم الرياضيات #رياضيات شرح الكسور 3.5 turbo A&B + 25%",
+        "url": "https://www.youtube.com/results?search_query=%D8%AA%D8%B9%D9%84%D9%8A%D9%85+%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA+%23%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA+%D8%B4%D8%B1%D8%AD+%D8%A7%D9%84%D9%83%D8%B3%D9%88%D8%B1+3.5+turbo+A%26B+%2B+25%25"
+      }
+    ]
+  },
+  {
+    "options": {
+      "platform": "tiktok",
+      "batchSize": 4,
+      "accounts": [
+        "math_demo"
+      ],
+      "language": "ar",
+      "since": "2026-01-01",
+      "exclude": "إعلان",
+      "required": "تعليم"
+    },
+    "terms": [
+      "تعليم الرياضيات",
+      "#رياضيات",
+      "شرح الكسور",
+      "3.5 turbo",
+      "A&B + 25%"
+    ],
+    "batches": [
+      {
+        "terms": [
+          "تعليم الرياضيات"
+        ],
+        "query": "تعليم الرياضيات",
+        "url": "https://www.tiktok.com/search?q=%D8%AA%D8%B9%D9%84%D9%8A%D9%85+%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA"
+      },
+      {
+        "terms": [
+          "#رياضيات"
+        ],
+        "query": "#رياضيات",
+        "url": "https://www.tiktok.com/search?q=%23%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA"
+      },
+      {
+        "terms": [
+          "شرح الكسور"
+        ],
+        "query": "شرح الكسور",
+        "url": "https://www.tiktok.com/search?q=%D8%B4%D8%B1%D8%AD+%D8%A7%D9%84%D9%83%D8%B3%D9%88%D8%B1"
+      },
+      {
+        "terms": [
+          "3.5 turbo"
+        ],
+        "query": "3.5 turbo",
+        "url": "https://www.tiktok.com/search?q=3.5+turbo"
+      },
+      {
+        "terms": [
+          "A&B + 25%"
+        ],
+        "query": "A&B + 25%",
+        "url": "https://www.tiktok.com/search?q=A%26B+%2B+25%25"
+      }
+    ]
+  },
+  {
+    "options": {
+      "platform": "tiktok",
+      "batchSize": 4,
+      "videoBatchSize": 1,
+      "accounts": [
+        "math_demo"
+      ],
+      "language": "ar",
+      "since": "2026-01-01",
+      "exclude": "إعلان",
+      "required": "تعليم"
+    },
+    "terms": [
+      "تعليم الرياضيات",
+      "#رياضيات",
+      "شرح الكسور",
+      "3.5 turbo",
+      "A&B + 25%"
+    ],
+    "batches": [
+      {
+        "terms": [
+          "تعليم الرياضيات"
+        ],
+        "query": "تعليم الرياضيات",
+        "url": "https://www.tiktok.com/search?q=%D8%AA%D8%B9%D9%84%D9%8A%D9%85+%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA"
+      },
+      {
+        "terms": [
+          "#رياضيات"
+        ],
+        "query": "#رياضيات",
+        "url": "https://www.tiktok.com/search?q=%23%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA"
+      },
+      {
+        "terms": [
+          "شرح الكسور"
+        ],
+        "query": "شرح الكسور",
+        "url": "https://www.tiktok.com/search?q=%D8%B4%D8%B1%D8%AD+%D8%A7%D9%84%D9%83%D8%B3%D9%88%D8%B1"
+      },
+      {
+        "terms": [
+          "3.5 turbo"
+        ],
+        "query": "3.5 turbo",
+        "url": "https://www.tiktok.com/search?q=3.5+turbo"
+      },
+      {
+        "terms": [
+          "A&B + 25%"
+        ],
+        "query": "A&B + 25%",
+        "url": "https://www.tiktok.com/search?q=A%26B+%2B+25%25"
+      }
+    ]
+  },
+  {
+    "options": {
+      "platform": "tiktok",
+      "batchSize": 4,
+      "videoBatchSize": 3,
+      "accounts": [
+        "math_demo"
+      ],
+      "language": "ar",
+      "since": "2026-01-01",
+      "exclude": "إعلان",
+      "required": "تعليم"
+    },
+    "terms": [
+      "تعليم الرياضيات",
+      "#رياضيات",
+      "شرح الكسور",
+      "3.5 turbo",
+      "A&B + 25%"
+    ],
+    "batches": [
+      {
+        "terms": [
+          "تعليم الرياضيات",
+          "#رياضيات",
+          "شرح الكسور"
+        ],
+        "query": "تعليم الرياضيات #رياضيات شرح الكسور",
+        "url": "https://www.tiktok.com/search?q=%D8%AA%D8%B9%D9%84%D9%8A%D9%85+%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA+%23%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA+%D8%B4%D8%B1%D8%AD+%D8%A7%D9%84%D9%83%D8%B3%D9%88%D8%B1"
+      },
+      {
+        "terms": [
+          "3.5 turbo",
+          "A&B + 25%"
+        ],
+        "query": "3.5 turbo A&B + 25%",
+        "url": "https://www.tiktok.com/search?q=3.5+turbo+A%26B+%2B+25%25"
+      }
+    ]
+  },
+  {
+    "options": {
+      "platform": "tiktok",
+      "batchSize": 4,
+      "videoBatchSize": 20,
+      "accounts": [
+        "math_demo"
+      ],
+      "language": "ar",
+      "since": "2026-01-01",
+      "exclude": "إعلان",
+      "required": "تعليم"
+    },
+    "terms": [
+      "تعليم الرياضيات",
+      "#رياضيات",
+      "شرح الكسور",
+      "3.5 turbo",
+      "A&B + 25%"
+    ],
+    "batches": [
+      {
+        "terms": [
+          "تعليم الرياضيات",
+          "#رياضيات",
+          "شرح الكسور",
+          "3.5 turbo",
+          "A&B + 25%"
+        ],
+        "query": "تعليم الرياضيات #رياضيات شرح الكسور 3.5 turbo A&B + 25%",
+        "url": "https://www.tiktok.com/search?q=%D8%AA%D8%B9%D9%84%D9%8A%D9%85+%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA+%23%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA+%D8%B4%D8%B1%D8%AD+%D8%A7%D9%84%D9%83%D8%B3%D9%88%D8%B1+3.5+turbo+A%26B+%2B+25%25"
+      }
+    ]
+  },
+  {
+    "options": {
+      "type": "lists",
+      "batchSize": 8
+    },
+    "terms": [
+      "تعليم الرياضيات",
+      "#رياضيات",
+      "شرح الكسور",
+      "3.5 turbo",
+      "A&B + 25%"
+    ],
+    "batches": [
+      {
+        "terms": [
+          "تعليم الرياضيات"
+        ],
+        "query": "تعليم الرياضيات",
+        "url": "https://x.com/search?q=%D8%AA%D8%B9%D9%84%D9%8A%D9%85+%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA&src=typed_query&f=list"
+      },
+      {
+        "terms": [
+          "#رياضيات"
+        ],
+        "query": "#رياضيات",
+        "url": "https://x.com/search?q=%23%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A%D8%A7%D8%AA&src=typed_query&f=list"
+      },
+      {
+        "terms": [
+          "شرح الكسور"
+        ],
+        "query": "شرح الكسور",
+        "url": "https://x.com/search?q=%D8%B4%D8%B1%D8%AD+%D8%A7%D9%84%D9%83%D8%B3%D9%88%D8%B1&src=typed_query&f=list"
+      },
+      {
+        "terms": [
+          "3.5 turbo"
+        ],
+        "query": "3.5 turbo",
+        "url": "https://x.com/search?q=3.5+turbo&src=typed_query&f=list"
+      },
+      {
+        "terms": [
+          "A&B + 25%"
+        ],
+        "query": "A&B + 25%",
+        "url": "https://x.com/search?q=A%26B+%2B+25%25&src=typed_query&f=list"
+      }
+    ]
+  }
+]

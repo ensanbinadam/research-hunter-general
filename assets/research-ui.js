@@ -183,7 +183,7 @@
     if ($('bulkResetVisible')) $('bulkResetVisible').addEventListener('click', () => runBulkReview('candidate', false, 'إعادة إلى مقترح', 'مقترح يحتاج مراجعة'));
 
     const presetSchema = [
-      ['platform', 'منصة البحث', [['x', 'X'], ['youtube', 'يوتيوب'], ['tiktok', 'تيك توك']]],
+      ['platform', 'منصة البحث', [['x', 'X'], ['youtube', 'يوتيوب'], ['tiktok', 'تيك توك'], ['google', 'Google · بحث الويب']]],
       ['accounts', 'من حساب أو عدة حسابات', 'textarea'], ['exclude', 'عبارات مستبعدة', 'textarea'], ['required', 'عبارات يجب وجودها جميعًا', 'input'],
       ['language', 'لغة النتائج', [['all', 'كل اللغات'], ['ar', 'العربية'], ['en', 'الإنجليزية']]],
       ['since', 'من تاريخ', 'date'], ['until', 'إلى تاريخ (غير مشمول)', 'date'],
@@ -191,6 +191,10 @@
       ['type', 'عرض النتائج', [['latest', 'الأحدث'], ['top', 'الأبرز'], ['users', 'الحسابات'], ['media', 'الوسائط']]],
       ['batchSize', 'عبارات في الدفعة', [['4', '4'], ['8', '8'], ['12', '12'], ['20', '20']]],
       ['videoBatchSize', 'مصطلحات في دفعة يوتيوب وتيك توك', Array.from({ length: 20 }, (_, i) => [String(i + 1), i ? String(i + 1) : '1 (بحث فردي)'])],
+      ['googleBatchSize', 'مصطلحات في دفعة Google', Array.from({ length: 20 }, (_, i) => [String(i + 1), i ? String(i + 1) : '1 (بحث مستقل)'])],
+      ['googleMatch', 'صياغة المصطلح في Google', [['words', 'كلمات مفتوحة'], ['exact', 'عبارة دقيقة بين اقتباس']]],
+      ['googleSite', 'موقع محدد (اختياري، مثل example.org)', 'input'],
+      ['googleExclude', 'عبارات مستبعدة في Google (افصل بفاصلة)', 'textarea'],
       ['noReplies', 'استبعاد الردود', 'checkbox'], ['noReposts', 'استبعاد إعادة النشر', 'checkbox']
     ];
     for (const [name, label, type] of presetSchema) {
@@ -204,12 +208,13 @@
     const presetPlatformHint = node('p', 'platform-note', 'في يوتيوب وتيك توك تُجمع مصطلحات الدفعة بمسافات، مع بقاء # والشرطة السفلية للهاشتاقات. هذا بحث موضوعي؛ لا يضمن ظهور كل البدائل. اختر 1 لفحص كل مصطلح مستقلًا. قد تُقسّم الدفعة لحماية طول الرابط؛ تبقى إعدادات X محفوظة.');
     $('presetFields').after(presetPlatformHint);
     function syncPresetPlatform() {
-      const general = $('preset_platform').value !== 'x';
+      const general = $('preset_platform').value !== 'x', google = $('preset_platform').value === 'google';
       for (const [name] of presetSchema) if (name !== 'platform') {
-        const input = $('preset_' + name), hidden = name === 'videoBatchSize' ? !general : general; input.disabled = hidden;
+        const input = $('preset_' + name), hidden = name.startsWith('google') ? !google : name === 'videoBatchSize' ? !general || google : general; input.disabled = hidden;
         if (input.parentElement) input.parentElement.hidden = hidden;
       }
       presetPlatformHint.hidden = !general;
+      presetPlatformHint.textContent = google ? 'تُربط بدائل Google بـ OR وتُقسّم الدفعات الطويلة بهامش محافظ يشمل الموقع والاستبعادات. الكلمات المفتوحة افتراضية، والاقتباس خيار لتقييد العبارة. تبقى إعدادات المنصات الأخرى محفوظة.' : 'في يوتيوب وتيك توك تُجمع مصطلحات الدفعة بمسافات، مع بقاء # والشرطة السفلية للهاشتاقات. اختر 1 لفحص كل مصطلح مستقلًا؛ تبقى إعدادات X محفوظة.';
       $('presetXHint').hidden = general;
     }
     $('preset_platform').addEventListener('change', syncPresetPlatform);

@@ -316,15 +316,16 @@
   }
   function makePrompt(draft) {
     const platform = draft.platform || 'all';
-    if (!['all', 'x', 'youtube', 'tiktok'].includes(platform)) throw Error('منصة المولّد غير صالحة.');
-    const platformName = platform === 'all' ? 'X ويوتيوب وتيك توك (مصطلحات مشتركة)' : platformLabel(platform);
+    if (!['all', 'x', 'youtube', 'tiktok', 'google'].includes(platform)) throw Error('منصة المولّد غير صالحة.');
+    const platformName = platform === 'all' ? 'X ويوتيوب وتيك توك وGoogle (مصطلحات مشتركة)' : platformLabel(platform);
     if (!draft.topic?.trim()) throw Error('اكتب موضوع البحث أولًا.');
     const wanted = SECTIONS.filter(s => (draft.language === 'both' || s.language === draft.language) && (draft.mode === 'both' || (draft.mode === 'hashtags') === s.hashtag));
     const example = { format: 'research-hunter-draft', version: 1, groups: Object.fromEntries(wanted.map(s => [s.key, [{ term: s.hashtag ? '#وسم_متخصص' : 'مصطلح متخصص', sourceUrl: '', observedAt: '', note: '' }]])), accounts: [], exclusions: [] };
     return [
       'أنت خبير في إعداد مصطلحات بحث دقيقة لأداة الصياد الباحث — نسخة بحث عامة.',
       `منصة البحث المستهدفة: ${platformName}.`,
-      'اختر مفردات مناسبة للمنصة المحددة؛ وإذا كانت مشتركة فاجعلها قابلة للاستخدام على المنصات الثلاث، ولا تدّعِ شيوعها في أي منصة دون شاهد منها.',
+      'اختر مفردات مناسبة للمنصة المحددة؛ وإذا كانت مشتركة فاجعلها قابلة للاستخدام على المنصات الأربع، ولا تدّعِ شيوعها في أي منصة دون شاهد منها.',
+      platform === 'google' ? 'الهدف بحث ويب متخصص: فضّل المصطلحات التي تظهر في صفحات ومقالات ومراجع التخصص. الهاشتاقات نصوص بحث ويب وليست تبويب وسوم. لا تضع site: أو أوامر بحث داخل term؛ اختر الموقع والاستبعادات في الباحث بصورة مستقلة.' : 'يمكن استخدام التصنيفات نفسها على أكثر من منصة مع مراجعة النتائج.',
       `الموضوع: ${draft.topic.trim()}`,
       `الهدف: ${{ posts: 'منشورات ذات صلة مباشرة', accounts: 'حسابات متخصصة تنشر بانتظام', both: 'حسابات ومنشورات متخصصة' }[draft.target] || 'منشورات متخصصة'}.`,
       `التفاصيل: ${draft.context?.trim() || 'لا توجد.'}`,
@@ -354,7 +355,23 @@
     if (!text) throw Error('توجد عبارة فارغة بعد تنظيف علامات الاستعلام.');
     return validHashtag(text) ? text : '"' + text + '"';
   };
-  const PLATFORMS = { x: 'X', youtube: 'يوتيوب', tiktok: 'تيك توك' };
+  const PLATFORMS = { x: 'X', youtube: 'يوتيوب', tiktok: 'تيك توك', google: 'Google' };
+  // Local headroom, not a claim about Google's published maximum query size.
+  const GOOGLE_LIMITS = Object.freeze({ queryChars: 320, queryWords: 28, urlChars: 2500 });
+  function googleSite(value = '') {
+    if (typeof value !== 'string' || value.length > 300) throw Error('اكتب نطاق موقع صالحًا للبحث في Google.');
+    if (!value.trim()) return '';
+    let url;
+    try { url = new URL(value.includes('://') ? value.trim() : 'https://' + value.trim()); } catch { throw Error('اكتب نطاق موقع صالحًا، مثل example.org.'); }
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.port || url.pathname !== '/' || url.search || url.hash || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(url.hostname)) throw Error('اكتب نطاقًا فقط دون مسار أو أوامر بحث، مثل example.org.');
+    return url.hostname.toLowerCase();
+  }
+  function googleLiteral(term, match = 'words') {
+    const text = cleanText(term);
+    if (!text) throw Error('توجد عبارة فارغة بعد تنظيف علامات الاستعلام.');
+    if (match === 'exact') return '"' + text + '"';
+    return text.split(' ').map(t => /^[\p{L}\p{M}\p{N}_#]+(?:[.-][\p{L}\p{M}\p{N}_#]+)*$/u.test(t) && !/^(OR|AND|NOT)$/i.test(t) ? t : '"' + t + '"').join(' ');
+  }
   function normalizePlatform(value = 'x') {
     if (typeof value !== 'string' || !Object.hasOwn(PLATFORMS, value)) throw Error('منصة البحث غير مدعومة.');
     return value;
@@ -365,6 +382,9 @@
     if (options.accounts == null && options.account && (typeof options.account !== 'string' || !/^@?[a-zA-Z0-9_]{1,15}$/.test(options.account))) throw Error('اسم حساب X غير صالح. استخدم حقل الحسابات لإضافة عدة أسماء.');
     const accounts = parseAccounts(options.accounts ?? options.account ?? '');
     const result = { platform: normalizePlatform(options.platform), batchSize: Number(options.batchSize ?? 8), videoBatchSize: Number(options.videoBatchSize ?? 1), language: options.language || 'all', type: options.type || 'latest', since: options.since || '', until: options.until || '', accounts, account: accounts.length === 1 ? accounts[0] : '', exclude: options.exclude || '', required: options.required || '', match: options.match || 'exact', noReplies: !!options.noReplies, noReposts: !!options.noReposts };
+    Object.assign(result, { googleBatchSize: Number(options.googleBatchSize ?? 4), googleMatch: options.googleMatch ?? 'words', googleSite: googleSite(options.googleSite), googleExclude: options.googleExclude ?? '' });
+    if (!Number.isInteger(result.googleBatchSize) || result.googleBatchSize < 1 || result.googleBatchSize > 20) throw Error('عدد مصطلحات دفعة Google يجب أن يكون من 1 إلى 20.');
+    if (!['words', 'exact'].includes(result.googleMatch) || typeof result.googleExclude !== 'string' || result.googleExclude.length > 1000 || parseTerms(result.googleExclude).length > 30) throw Error('إعدادات Google غير صالحة؛ الاستبعادات حتى 30 مصطلحًا و1000 حرف.');
     if (!Number.isInteger(result.batchSize) || result.batchSize < 1 || result.batchSize > 20) throw Error('عدد عبارات الدفعة يجب أن يكون من 1 إلى 20.');
     // Missing values must preserve pre-1.1 sessions: one term per video round.
     if (!Number.isInteger(result.videoBatchSize) || result.videoBatchSize < 1 || result.videoBatchSize > 20) throw Error('عدد مصطلحات دفعة يوتيوب وتيك توك يجب أن يكون من 1 إلى 20.');
@@ -384,6 +404,7 @@
   }
   function searchUrl(query, type = 'latest', platform = 'x') {
     normalizePlatform(platform);
+    if (platform === 'google') return 'https://www.google.com/search?' + new URLSearchParams({ q: query });
     if (platform === 'youtube') return 'https://www.youtube.com/results?' + new URLSearchParams({ search_query: query });
     if (platform === 'tiktok') return 'https://www.tiktok.com/search?' + new URLSearchParams({ q: query });
     const params = new URLSearchParams({ q: query, src: 'typed_query' });
@@ -392,6 +413,27 @@
   }
   function buildPlan(terms, rawOptions = {}) {
     const options = normalizeOptions(rawOptions);
+    if (options.platform === 'google') {
+      const listTerms = unique(terms);
+      if (listTerms.length > 2000) throw Error('اختر حتى 2000 عبارة للبحث في جلسة واحدة. بقيت مكتبتك كاملة دون حذف.');
+      const suffix = [options.googleSite ? 'site:' + options.googleSite : '', ...parseTerms(options.googleExclude).map(t => '-' + googleLiteral(t, 'exact'))].filter(Boolean).join(' ');
+      const makeBatch = items => {
+        const literals = items.map(t => googleLiteral(t, options.googleMatch));
+        const alternatives = literals.length === 1 ? literals[0] : '(' + literals.map(t => options.googleMatch === 'words' && t.includes(' ') ? '(' + t + ')' : t).join(' OR ') + ')';
+        const query = [alternatives, suffix].filter(Boolean).join(' ');
+        return { terms: items, query, url: searchUrl(query, options.type, 'google') };
+      };
+      const fits = b => b.query.length <= GOOGLE_LIMITS.queryChars && b.query.split(/\s+/u).length <= GOOGLE_LIMITS.queryWords && b.url.length <= GOOGLE_LIMITS.urlChars;
+      const batches = []; let current = [];
+      for (const term of listTerms) {
+        if (!fits(makeBatch([term]))) throw Error('إحدى العبارات مع مرشحات Google أطول من هامش الجولة. اختصرها أو قلّل الاستبعادات؛ لم تُحذف أي عبارة.');
+        const next = [...current, term];
+        if (next.length > options.googleBatchSize || !fits(makeBatch(next))) { if (current.length) batches.push(makeBatch(current)); current = [term]; }
+        else current = next;
+      }
+      if (current.length) batches.push(makeBatch(current));
+      return { options, terms: listTerms, batches };
+    }
     if (options.platform !== 'x' || options.type === 'lists') {
       const listTerms = unique(terms);
       if (options.platform !== 'x' && listTerms.length > 2000) throw Error('اختر حتى 2000 عبارة للبحث في جلسة واحدة، أو حدّد تصنيفات أقل. بقيت مكتبتك كاملة دون حذف.');
@@ -438,6 +480,7 @@
     return { options, terms: unique(terms), batches: batches.map(batch => ({ terms: batch, query: makeQuery(batch), url: searchUrl(makeQuery(batch), options.type) })) };
   }
   function countActiveFilters(options = {}, extra = '') {
+    if (options.platform === 'google') return [options.googleSite, String(options.googleExclude || '').trim(), options.googleMatch === 'exact', String(extra || '').trim()].filter(Boolean).length;
     if ((options.platform && options.platform !== 'x') || options.type === 'lists') return String(extra || '').trim() ? 1 : 0;
     let count = 0;
     const rawAccounts = Array.isArray(options.accounts) ? options.accounts.filter(Boolean).length : String(options.accounts ?? options.account ?? '').trim() ? 1 : 0;
@@ -463,7 +506,7 @@
     if (typeof d !== 'object' || Array.isArray(d)) throw Error('مسودة المولّد غير صالحة.');
     for (const name of ['platform', 'topic', 'context', 'scope', 'timeframe', 'exclude', 'language', 'mode', 'target', 'precision', 'count', 'prompt', 'reply']) if (typeof d[name] === 'string') base[name] = d[name].slice(0, name === 'reply' ? 150000 : name === 'prompt' ? 20000 : 10000);
     for (const s of SECTIONS) if (d.groups?.[s.key]) { const g = d.groups[s.key]; base.groups[s.key] = { title: typeof g.title === 'string' ? g.title.slice(0, 65) : '', description: typeof g.description === 'string' ? g.description.slice(0, 160) : '', terms: typeof g.terms === 'string' ? g.terms.slice(0, 150000) : '', include: g.include !== false }; }
-    if (!['all', 'x', 'youtube', 'tiktok'].includes(base.platform)) throw Error('منصة المولّد غير صالحة.');
+    if (!['all', 'x', 'youtube', 'tiktok', 'google'].includes(base.platform)) throw Error('منصة المولّد غير صالحة.');
     const terms = SECTIONS.flatMap(s => parseTerms(base.groups[s.key].terms));
     base.evidence = normalizeReviews(d.evidence, terms);
     base.accounts = normalizeAccountSources(d.accounts);
@@ -696,7 +739,7 @@
   function openSearchTab(open, url) {
     let destination;
     try { destination = new URL(url); } catch { throw Error('رابط البحث غير صالح.'); }
-    const routes = { 'https://x.com': ['/search', 'q'], 'https://www.youtube.com': ['/results', 'search_query'], 'https://www.tiktok.com': ['/search', 'q'] };
+    const routes = { 'https://x.com': ['/search', 'q'], 'https://www.youtube.com': ['/results', 'search_query'], 'https://www.tiktok.com': ['/search', 'q'], 'https://www.google.com': ['/search', 'q'] };
     const route = routes[destination.origin];
     if (!route || destination.pathname !== route[0] || !destination.searchParams.get(route[1]) || destination.username || destination.password || destination.hash) throw Error('رابط البحث غير صالح.');
     let ref;
@@ -711,5 +754,5 @@
     constructor(open) { this.open = open; }
     navigate(url) { return openSearchTab(this.open, url); }
   }
-  return { LIMIT, SAVED_SESSIONS_LIMIT, MAX_FILE_BYTES, SECTIONS, key, unique, id, clone, parseTerms, parseEditedTerms, validHashtag, validDate, sourceUrl, parseAccounts, normalizeAccountSources, normalizeReviews, activeTerms, inspectTerm, qualityReport, bulkUpdateReviews, analyzeLibraryOverlap, validateCategory, validateCategories, parseArchive, readCategoryFiles, mergeCategories, parseResponse, makePrompt, collectTerms, literal, PLATFORMS, normalizePlatform, platformLabel, normalizeOptions, editableOptions, searchUrl, buildPlan, countActiveFilters, isSessionStale, defaultDraft, validateSavedSession, validateSavedSessions, validateState, categoryArchive, webLibraryArchive, backupArchive, safetyBackup, validateSample, summarizeSamples, samplesSummaryCSV, csvCell, planCSV, StorageManager, XTab };
+  return { GOOGLE_LIMITS, LIMIT, SAVED_SESSIONS_LIMIT, MAX_FILE_BYTES, SECTIONS, key, unique, id, clone, parseTerms, parseEditedTerms, validHashtag, validDate, sourceUrl, parseAccounts, normalizeAccountSources, normalizeReviews, activeTerms, inspectTerm, qualityReport, bulkUpdateReviews, analyzeLibraryOverlap, validateCategory, validateCategories, parseArchive, readCategoryFiles, mergeCategories, parseResponse, makePrompt, collectTerms, literal, PLATFORMS, normalizePlatform, platformLabel, normalizeOptions, editableOptions, searchUrl, buildPlan, countActiveFilters, isSessionStale, defaultDraft, validateSavedSession, validateSavedSessions, validateState, categoryArchive, webLibraryArchive, backupArchive, safetyBackup, validateSample, summarizeSamples, samplesSummaryCSV, csvCell, planCSV, StorageManager, XTab };
 });

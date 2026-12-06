@@ -83,24 +83,25 @@
     }
     if (!visible.length) { const empty = node('div', 'empty-state'); empty.append(node('h3', '', state.categories.length ? 'لم نجد تصنيفًا بهذا البحث' : 'ابدأ مكتبتك الأولى'), node('p', '', state.categories.length ? 'جرّب اسمًا أو عبارة أخرى.' : 'أضف تصنيفًا أو استورد ملف JSON من مكتبة التصنيفات.')); list.append(empty); }
   }
-  const searchFields = { searchPlatform: 'platform', resultType: 'type', searchLanguage: 'language', batchSize: 'batchSize', videoBatchSize: 'videoBatchSize', since: 'since', until: 'until', account: 'accounts', searchExclude: 'exclude', requiredTerms: 'required', matchMode: 'match', noReplies: 'noReplies', noReposts: 'noReposts' };
+  const searchFields = { searchPlatform: 'platform', resultType: 'type', searchLanguage: 'language', batchSize: 'batchSize', videoBatchSize: 'videoBatchSize', googleBatchSize: 'googleBatchSize', googleMatch: 'googleMatch', googleSite: 'googleSite', googleExclude: 'googleExclude', since: 'since', until: 'until', account: 'accounts', searchExclude: 'exclude', requiredTerms: 'required', matchMode: 'match', noReplies: 'noReplies', noReposts: 'noReposts' };
   function syncSearchFields() { if (state.options.type === 'lists') state.options = C.editableOptions(state.options); for (const [field, name] of Object.entries(searchFields)) { if ($(field).type === 'checkbox') $(field).checked = state.options[name]; else $(field).value = Array.isArray(state.options[name]) ? state.options[name].join(', ') : state.options[name]; } $('extraTerms').value = state.extra; }
   function renderFilterIndicators() {
     const activeCount = C.countActiveFilters(state.options, state.extra);
     const badge = $('activeFiltersBadge');
     badge.textContent = activeCount === 1 ? '1 مفعّل' : `${activeCount} مفعّلة`;
     badge.hidden = !activeCount;
-    const isDefault = !activeCount && (state.options.platform !== 'x' ? Number(state.options.videoBatchSize) === 1 : state.options.type === 'latest' && state.options.language === 'all' && Number(state.options.batchSize) === 8);
+    const isDefault = !activeCount && (state.options.platform === 'google' ? Number(state.options.googleBatchSize) === 4 : state.options.platform !== 'x' ? Number(state.options.videoBatchSize) === 1 : state.options.type === 'latest' && state.options.language === 'all' && Number(state.options.batchSize) === 8);
     $('resetFilters').disabled = isDefault;
   }
   function planned() { const collected = C.collectTerms(state.categories, state.selected, state.extra); return { ...C.buildPlan(collected.terms, state.options), duplicates: collected.duplicates }; }
   function renderPlan() {
     clearTimeout(planTimer); let plan = null;
-    const general = state.options.platform !== 'x';
+    const general = state.options.platform !== 'x', google = state.options.platform === 'google';
     $('xSearchSettings').hidden = general;
-    $('videoSearchSettings').hidden = !general;
-    for (const [field, name] of Object.entries(searchFields)) if (name !== 'platform') $(field).disabled = name === 'videoBatchSize' ? !general : general;
-    $('platformSearchHint').textContent = general ? `البحث في ${C.platformLabel(state.options.platform)}: اختر عدد المصطلحات في الدفعة، أو 1 لبحث مستقل لكل عبارة أو هاشتاق. تبقى مرشحات X محفوظة عند العودة، ولا تُطبّق هنا.` : 'بحث X يجمع العبارات في دفعات ويطبّق مرشحاته. تُفتح النتائج بروابط مستقلة عند اختيارك.';
+    $('videoSearchSettings').hidden = !general || google;
+    $('googleSearchSettings').hidden = !google;
+    for (const [field, name] of Object.entries(searchFields)) if (name !== 'platform') $(field).disabled = name.startsWith('google') ? !google : name === 'videoBatchSize' ? !general || google : general;
+    $('platformSearchHint').textContent = google ? 'بحث ويب في Google: تُربط البدائل بـ OR، والكلمات المفتوحة هي الافتراضي. الهاشتاق نص بحث ويب. تتحكم Google في الفهرسة والنتائج وقد تطلب تحققًا بشريًا؛ افتح كل جولة بنفسك.' : general ? `البحث في ${C.platformLabel(state.options.platform)}: اختر عدد المصطلحات في الدفعة، أو 1 لبحث مستقل لكل عبارة أو هاشتاق. تبقى مرشحات X محفوظة عند العودة، ولا تُطبّق هنا.` : 'بحث X يجمع العبارات في دفعات ويطبّق مرشحاته. تُفتح النتائج بروابط مستقلة عند اختيارك.';
     renderFilterIndicators();
     try { plan = planned(); $('planTerms').textContent = plan.terms.length; $('planBatches').textContent = plan.batches.length; $('planDuplicates').textContent = plan.duplicates; $('planError').hidden = true; $('startSearch').disabled = !plan.terms.length; }
     catch (e) { const terms = C.collectTerms(state.categories, state.selected, state.extra); $('planTerms').textContent = terms.terms.length; $('planDuplicates').textContent = terms.duplicates; $('planBatches').textContent = '—'; $('planError').textContent = e.message; $('planError').hidden = false; $('startSearch').disabled = true; }
@@ -110,6 +111,7 @@
   function savedPlan() { if (sessionPlanSource !== state.session) { sessionPlan = state.session ? C.buildPlan(state.session.terms, state.session.options) : null; sessionPlanSource = state.session; } return sessionPlan; }
   function sessionOptionsSummary(opts) {
     const platform = opts.platform || 'x';
+    if (platform === 'google') return ['Google', `سقف الدفعة: ${opts.googleBatchSize}`, opts.googleMatch === 'exact' ? 'عبارة دقيقة' : 'كلمات مفتوحة', opts.googleSite ? 'الموقع: ' + opts.googleSite : 'الويب كله', opts.googleExclude ? 'مع استبعادات' : ''].filter(Boolean).join(' · ');
     if (platform !== 'x') return C.platformLabel(platform) + (opts.videoBatchSize > 1 ? ` · الحد الأقصى للدفعة: ${opts.videoBatchSize} · بحث مجمّع` : ' · مصطلح مستقل لكل جولة');
     if (opts.type === 'lists') return 'أرشيف بحث قوائم سابق · أُوقف هذا الخيار للبحث الجديد';
     const parts = ['X'];
@@ -296,7 +298,7 @@
       const g = state.draft.groups[s.key], terms = C.parseTerms(g.terms); if (!g.include || !terms.length) continue;
       if (terms.some(t => s.hashtag ? !C.validHashtag(t) : t.startsWith('#'))) throw Error(`راجع مجموعة «${s.label}»: توجد عبارة في غير موضعها أو هاشتاق غير صالح.`);
       const draft = state.draft, usePreset = draft.platform !== 'all' || draft.selectedAccounts.length || draft.useExclusions && draft.exclusions.length;
-      categories.push(C.validateCategory({ id: C.id(), title: g.title, description: g.description.trim() || g.title, symbol: s.symbol, language: s.language, terms, reviews: C.normalizeReviews(draft.evidence, terms), accountSources: draft.accounts.filter(a => draft.selectedAccounts.includes(a.handle)), ...(usePreset ? { preset: C.normalizeOptions({ platform: draft.platform === 'all' ? 'x' : draft.platform, accounts: draft.selectedAccounts, exclude: draft.useExclusions ? draft.exclusions.join('\n') : '' }) } : {}) }));
+      categories.push(C.validateCategory({ id: C.id(), title: g.title, description: g.description.trim() || g.title, symbol: s.symbol, language: s.language, terms, reviews: C.normalizeReviews(draft.evidence, terms), accountSources: draft.accounts.filter(a => draft.selectedAccounts.includes(a.handle)), ...(usePreset ? { preset: C.normalizeOptions({ platform: draft.platform === 'all' ? 'x' : draft.platform, accounts: draft.selectedAccounts, exclude: draft.useExclusions ? draft.exclusions.join('\n') : '', googleExclude: draft.platform === 'google' && draft.useExclusions ? draft.exclusions.join('\n') : '' }) } : {}) }));
     }
     if (!categories.length) throw Error('أدخل عبارات في مجموعة واحدة على الأقل، واختر تضمينها.'); return categories;
   }
@@ -307,7 +309,7 @@
       if (goSearch) {
         const langs = new Set(incoming.map(c => c.language));
         const inferredLang = langs.size === 1 && (langs.has('ar') || langs.has('en')) ? [...langs][0] : 'all';
-        state.selected = ids; state.extra = ''; state.options = C.normalizeOptions({ platform: state.draft.platform === 'all' ? state.options.platform : state.draft.platform, batchSize: state.options.batchSize, accounts: state.draft.selectedAccounts, exclude: state.draft.useExclusions ? state.draft.exclusions.join('\n') : '', language: inferredLang }); syncSearchFields();
+        state.selected = ids; state.extra = ''; state.options = C.normalizeOptions({ platform: state.draft.platform === 'all' ? state.options.platform : state.draft.platform, batchSize: state.options.batchSize, googleBatchSize: state.options.googleBatchSize, googleMatch: state.options.googleMatch, googleSite: state.options.googleSite, googleExclude: state.draft.platform === 'google' && state.draft.useExclusions ? state.draft.exclusions.join('\n') : '', accounts: state.draft.selectedAccounts, exclude: state.draft.useExclusions ? state.draft.exclusions.join('\n') : '', language: inferredLang }); syncSearchFields();
       }
       changed(`أُضيفت المجموعات إلى المكتبة${result.merged ? ' مع دمج المتشابه' : ''}${result.renamed ? ' مع تمييز الأسماء المتشابهة' : ''}.`);
       if (goSearch) location.hash = 'search'; else if (goReview && ids.length) { location.hash = 'library'; route(); researchUI.review(ids[0]); }
@@ -432,11 +434,11 @@
     if (opener && opener.isConnected && typeof opener.focus === 'function' && !opener.closest('[hidden]')) opener.focus();
   });
   $('confirmAction').addEventListener('click', () => { const entry = pendingConfirm; pendingConfirm = null; closeDialog('confirmDialog'); try { if (entry?.action) entry.action(); } catch (error) { toast(error.message || 'تعذر إتمام العملية. لم نتابع الاستبدال.'); } });
-  for (const [field, name] of Object.entries(searchFields)) $(field).addEventListener('change', () => { state.options[name] = $(field).type === 'checkbox' ? $(field).checked : ['batchSize', 'videoBatchSize'].includes(name) ? Number($(field).value) : $(field).value; renderPlan(); scheduleSave(); });
+  for (const [field, name] of Object.entries(searchFields)) $(field).addEventListener('change', () => { state.options[name] = $(field).type === 'checkbox' ? $(field).checked : ['batchSize', 'videoBatchSize', 'googleBatchSize'].includes(name) ? Number($(field).value) : $(field).value; renderPlan(); scheduleSave(); });
   // Text filters update without waiting for blur.
-  for (const field of ['account', 'searchExclude', 'requiredTerms']) $(field).addEventListener('input', () => { state.options[searchFields[field]] = $(field).value; schedulePlan(); scheduleSave(); });
+  for (const field of ['account', 'searchExclude', 'requiredTerms', 'googleSite', 'googleExclude']) $(field).addEventListener('input', () => { state.options[searchFields[field]] = $(field).value; schedulePlan(); scheduleSave(); });
   $('extraTerms').addEventListener('input', () => { state.extra = $('extraTerms').value; schedulePlan(); scheduleSave(); });
-  $('resetFilters').addEventListener('click', () => { state.options = state.options.platform !== 'x' ? C.normalizeOptions({ ...state.options, videoBatchSize: 1 }) : C.normalizeOptions({ platform: 'x', videoBatchSize: state.options.videoBatchSize }); state.extra = ''; lastValidOptions = C.normalizeOptions(state.options); syncSearchFields(); renderPlan(); scheduleSave(); toast('أُعيد ضبط مرشحات البحث.'); });
+  $('resetFilters').addEventListener('click', () => { state.options = state.options.platform === 'google' ? C.normalizeOptions({ ...state.options, googleBatchSize: 4, googleMatch: 'words', googleSite: '', googleExclude: '' }) : state.options.platform !== 'x' ? C.normalizeOptions({ ...state.options, videoBatchSize: 1 }) : C.normalizeOptions({ platform: 'x', videoBatchSize: state.options.videoBatchSize }); state.extra = ''; lastValidOptions = C.normalizeOptions(state.options); syncSearchFields(); renderPlan(); scheduleSave(); toast('أُعيد ضبط مرشحات البحث.'); });
   $('categoryFilter').addEventListener('input', renderChoices); $('libraryFilter').addEventListener('input', renderLibrary); $('libraryStatusFilter').addEventListener('change', renderLibrary);
   $('selectVisible').addEventListener('click', () => { state.selected = [...new Set([...state.selected, ...filteredCategories($('categoryFilter').value).map(c => c.id)])]; changed(); });
   $('clearSelection').addEventListener('click', () => { state.selected = []; changed(); });
