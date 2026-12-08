@@ -3107,3 +3107,13 @@ kbd {
 .platform-picker { margin-block-end: 16px; }
 .platform-picker select { font-size: 1rem; min-height: 48px; border-color: var(--teal); }
 .platform-note { font-size: .875rem; line-height: 1.9; padding: 12px 14px; margin-block: 10px 18px; border-inline-start: 3px solid var(--teal); background: var(--bg); border-radius: 8px; }
+
+/* Direct input and category input share the existing platform planner. */
+.search-input-modes { border: 0; padding: 0; margin: 0 0 18px; min-inline-size: 0; }
+.search-input-modes legend { font-weight: 700; font-size: 13px; margin-block-end: 10px; }
+.search-mode-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.search-mode-choices label { display: flex; align-items: center; gap: 9px; min-block-size: 46px; padding: 10px 12px; border: 1px solid var(--input-border); border-radius: 10px; cursor: pointer; }
+.search-mode-choices input { inline-size: 18px; block-size: 18px; flex: 0 0 auto; accent-color: var(--teal); }
+.search-mode-choices input:checked + span { font-weight: 800; color: var(--teal); }
+#directTerms { min-block-size: 150px; line-height: 1.9; }
+#directTermsCount { display: block; margin-block-start: 7px; font-weight: 700; }

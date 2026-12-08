@@ -381,6 +381,28 @@
       '```json\n' + JSON.stringify(example, null, 2) + '\n```'
     ].join('\n');
   }
+  const DIRECT_TERM_LIMIT = 2000, DIRECT_TEXT_LIMIT = 150000;
+  function validateSearchInput(state) {
+    const inputMode = state.inputMode === undefined ? 'categories' : state.inputMode;
+    const directTerms = state.directTerms === undefined ? '' : state.directTerms;
+    if (!['categories', 'direct'].includes(inputMode)) throw Error('طريقة إدخال البحث غير صالحة.');
+    if (typeof directTerms !== 'string' || directTerms.length > DIRECT_TEXT_LIMIT) throw Error('نص البحث المباشر يجب ألا يتجاوز 150000 حرف.');
+    return { inputMode, directTerms };
+  }
+  function collectSearchTerms(state) {
+    const { inputMode, directTerms } = validateSearchInput(state);
+    if (inputMode === 'categories') return { ...collectTerms(state.categories, state.selected, state.extra), inputMode };
+    const all = directTerms.split(/[,،;؛\n\r]+/u).flatMap(parseTerms), terms = unique(all);
+    return { inputMode, terms, total: all.length, duplicates: all.length - terms.length, excluded: 0 };
+  }
+  function buildSearchPlan(state) {
+    const collected = collectSearchTerms(state);
+    if (collected.inputMode === 'direct') {
+      if (collected.terms.length > DIRECT_TERM_LIMIT) throw Error('يمكن البحث المباشر بما يصل إلى 2000 مصطلح فريد في المرة الواحدة.');
+      if (collected.terms.some(t => t.length > 500)) throw Error('أحد مصطلحات البحث المباشر أطول من 500 حرف. افصل المصطلحات بأسطر أو فواصل.');
+    }
+    return { ...buildPlan(collected.terms, state.options), inputMode: collected.inputMode, duplicates: collected.duplicates };
+  }
   function collectTerms(categories, selected, extra = '') {
     const chosen = categories.filter(c => selected.includes(c.id)), all = [...chosen.flatMap(activeTerms), ...parseTerms(extra)];
     const terms = unique(all); return { terms, duplicates: all.length - terms.length, total: all.length, excluded: chosen.reduce((sum, c) => sum + c.terms.length - activeTerms(c).length, 0) };
@@ -563,6 +585,7 @@
   }
   function isSessionStale(session, plan) {
     if (!session || !plan) return false;
+    if ((session.inputMode || 'categories') !== (plan.inputMode || 'categories')) return true;
     if (session.terms.length !== plan.terms.length || session.terms.some((t, i) => t !== plan.terms[i])) return true;
     return JSON.stringify(session.options) !== JSON.stringify(plan.options);
   }
@@ -585,6 +608,7 @@
   function validateSession(value) {
     if (value == null) return null;
     if (typeof value !== 'object' || Array.isArray(value) || !Array.isArray(value.terms) || value.terms.length > 100000 || value.terms.some(t => typeof t !== 'string' || t.length > 500)) throw Error('جولة البحث المحفوظة غير صالحة.');
+    if (value.inputMode !== undefined && !['categories', 'direct'].includes(value.inputMode)) throw Error('مصدر الجلسة المحفوظة غير صالح.');
     const plan = buildPlan(value.terms, value.options);
     if (!Number.isInteger(value.index) || value.index < 0 || value.index >= plan.batches.length) throw Error('موضع الجولة المحفوظة غير صالح.');
     let opened = [];
@@ -592,7 +616,7 @@
       if (!Array.isArray(value.opened) || value.opened.length > plan.batches.length || value.opened.some(i => !Number.isInteger(i) || i < 0 || i >= plan.batches.length)) throw Error('قائمة الجولات المفتوحة غير صالحة.');
       opened = [...new Set(value.opened)].sort((a, b) => a - b);
     }
-    return { terms: plan.terms, options: plan.options, index: value.index, startedAt: typeof value.startedAt === 'string' ? value.startedAt : '', ...(opened.length ? { opened } : {}) };
+    return { ...(value.inputMode !== undefined ? { inputMode: value.inputMode } : {}), terms: plan.terms, options: plan.options, index: value.index, startedAt: typeof value.startedAt === 'string' ? value.startedAt : '', ...(opened.length ? { opened } : {}) };
   }
   function validateSavedSession(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error('بيانات الجلسة المحفوظة غير صالحة.');
@@ -620,7 +644,7 @@
     const selected = Array.isArray(state.selected) ? [...new Set(state.selected.filter(x => ids.has(x)))] : [];
     const exportSelected = Array.isArray(state.exportSelected) ? [...new Set(state.exportSelected.filter(x => ids.has(x)))] : [];
     const options = normalizeOptions(state.options), session = validateSession(state.session), savedSessions = validateSavedSessions(state.savedSessions), samples = validateSamples(state.samples);
-    return { version: 1, categories, selected, exportSelected, options, extra: typeof state.extra === 'string' ? state.extra.slice(0, 150000) : '', draft: validateDraft(state.draft), session, savedSessions, samples };
+    return { version: 1, ...validateSearchInput(state), categories, selected, exportSelected, options, extra: typeof state.extra === 'string' ? state.extra.slice(0, 150000) : '', draft: validateDraft(state.draft), session, savedSessions, samples };
   }
   // Only local reads use this repair path. Imports and normal saves stay strict.
   function repairStoredState(raw) {
@@ -628,6 +652,8 @@
     validateCategories(raw.categories, true);
     const repaired = { ...raw }, repairs = [];
     const component = (field, label, validate, fallback) => { try { repaired[field] = validate(raw[field]); } catch { repaired[field] = fallback(); repairs.push(label); } };
+    component('inputMode', 'طريقة إدخال البحث', value => validateSearchInput({ inputMode: value }).inputMode, () => 'categories');
+    component('directTerms', 'نص البحث المباشر', value => validateSearchInput({ directTerms: value }).directTerms, () => '');
     component('options', 'مرشحات البحث', normalizeOptions, () => normalizeOptions());
     try { repaired.session = validateSession(raw.session); }
     catch {
@@ -826,5 +852,5 @@
     constructor(open) { this.open = open; }
     navigate(url) { return openSearchTab(this.open, url); }
   }
-  return { sliceSafe, recoverInactiveOptions, resetSearchOptions, reviewTermUrl, GOOGLE_LIMITS, LIMIT, SAVED_SESSIONS_LIMIT, MAX_FILE_BYTES, SECTIONS, key, unique, id, clone, parseTerms, parseEditedTerms, validHashtag, validDate, sourceUrl, parseAccounts, normalizeAccountSources, normalizeReviews, activeTerms, inspectTerm, qualityReport, bulkUpdateReviews, analyzeLibraryOverlap, validateCategory, validateCategories, parseArchive, readCategoryFiles, mergeCategories, parseResponse, makePrompt, collectTerms, literal, PLATFORMS, normalizePlatform, platformLabel, normalizeOptions, editableOptions, searchUrl, buildPlan, countActiveFilters, isSessionStale, defaultDraft, validateSavedSession, validateSavedSessions, validateState, categoryArchive, webLibraryArchive, backupArchive, safetyBackup, validateSample, summarizeSamples, samplesSummaryCSV, csvCell, planCSV, StorageManager, XTab };
+  return { DIRECT_TERM_LIMIT, DIRECT_TEXT_LIMIT, validateSearchInput, collectSearchTerms, buildSearchPlan, sliceSafe, recoverInactiveOptions, resetSearchOptions, reviewTermUrl, GOOGLE_LIMITS, LIMIT, SAVED_SESSIONS_LIMIT, MAX_FILE_BYTES, SECTIONS, key, unique, id, clone, parseTerms, parseEditedTerms, validHashtag, validDate, sourceUrl, parseAccounts, normalizeAccountSources, normalizeReviews, activeTerms, inspectTerm, qualityReport, bulkUpdateReviews, analyzeLibraryOverlap, validateCategory, validateCategories, parseArchive, readCategoryFiles, mergeCategories, parseResponse, makePrompt, collectTerms, literal, PLATFORMS, normalizePlatform, platformLabel, normalizeOptions, editableOptions, searchUrl, buildPlan, countActiveFilters, isSessionStale, defaultDraft, validateSavedSession, validateSavedSessions, validateState, categoryArchive, webLibraryArchive, backupArchive, safetyBackup, validateSample, summarizeSamples, samplesSummaryCSV, csvCell, planCSV, StorageManager, XTab };
 });

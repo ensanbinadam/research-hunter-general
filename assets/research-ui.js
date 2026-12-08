@@ -239,7 +239,7 @@
       syncPresetPlatform(); $('removePreset').disabled = !c.preset; showDialog('presetDialog');
     }
     function applyPreset(c) {
-      const state = getState(); state.options = C.editableOptions(c.preset); state.selected = [c.id]; syncSearchFields(); changed('حُمّل قالب «' + c.title + '». راجع العبارات الإضافية قبل البدء.'); location.hash = 'search'; route();
+      const state = getState(); state.options = C.editableOptions(c.preset); state.selected = [c.id]; state.inputMode = 'categories'; syncSearchFields(); changed('حُمّل قالب «' + c.title + '». راجع العبارات الإضافية قبل البدء.'); location.hash = 'search'; route();
     }
     function savePreset(use) {
       try {
@@ -254,7 +254,7 @@
     $('removePreset').addEventListener('click', () => { const c = getState().categories.find(c => c.id === presetId); if (!c) return; confirmAction('حذف قالب البحث', 'سيُحذف قالب الإعدادات لهذا التصنيف فقط. تبقى العبارات والمراجعات.', () => { const { preset, ...rest } = c; getState().categories = getState().categories.map(x => x.id === c.id ? rest : x); closeDialog('presetDialog'); changed('حُذف القالب المحفوظ.'); }); });
     $('loadPreset').addEventListener('click', () => { const c = getState().categories.find(c => c.id === $('savedPreset').value && c.preset); if (c) applyPreset(c); else toast('اختر قالبًا محفوظًا أولًا.'); });
     $('saveCurrentPreset').addEventListener('click', () => {
-      const state = getState(); if (state.selected.length !== 1) return toast('حدّد تصنيفًا واحدًا لحفظ إعداداته. يمكنك جمع تصنيفات بعد تحميل القالب.');
+      const state = getState(); if (state.inputMode === 'direct' || state.selected.length !== 1) return toast('حدّد تصنيفًا واحدًا لحفظ إعداداته. يمكنك جمع تصنيفات بعد تحميل القالب.');
       try { const options = C.normalizeOptions(state.options); C.buildPlan(['اختبار'], options); state.categories = state.categories.map(c => c.id === state.selected[0] ? C.validateCategory({ ...c, preset: options }) : c); changed('حُفظت إعدادات البحث للتصنيف المحدد.'); } catch (error) { toast(error.message); }
     });
     $('exportWebLibrary').addEventListener('click', () => { try { download(C.webLibraryArchive(getState().categories, getState().exportSelected), 'research-hunter-general-library.json'); toast('أُعدّت مكتبة Web مع المراجعات والقوالب.'); } catch (error) { toast(error.message); } });
@@ -380,9 +380,9 @@
       const withPreset = state.categories.filter(c => c.preset);
       $('savedPreset').replaceChildren(placeholder, ...withPreset.map(c => { const o = node('option', '', c.title); o.value = c.id; return o; }));
       $('savedPreset').value = withPreset.some(c => c.id === current) ? current : '';
-      $('saveCurrentPreset').disabled = state.selected.length !== 1; $('loadPreset').disabled = !withPreset.length;
-      const chosen = state.categories.filter(c => state.selected.includes(c.id)), excluded = chosen.reduce((sum, c) => sum + c.terms.length - C.activeTerms(c).length, 0), alerts = chosen.flatMap(C.activeTerms).filter(t => C.inspectTerm(t).length).length;
-      $('planReviewSummary').textContent = `${excluded} عبارة مستبعدة بمراجعتك${alerts ? ` · ${alerts} عبارة تستحق فحص الصياغة من المكتبة` : ''}`;
+      $('saveCurrentPreset').disabled = state.inputMode === 'direct' || state.selected.length !== 1; $('loadPreset').disabled = !withPreset.length;
+      const chosen = state.inputMode === 'direct' ? [] : state.categories.filter(c => state.selected.includes(c.id)), excluded = chosen.reduce((sum, c) => sum + c.terms.length - C.activeTerms(c).length, 0), alerts = chosen.flatMap(C.activeTerms).filter(t => C.inspectTerm(t).length).length;
+      $('planReviewSummary').textContent = state.inputMode === 'direct' ? 'بحث مباشر من نصك فقط؛ لا تُضاف مصطلحات التصنيفات ولا تُعدّل المكتبة.' : `${excluded} عبارة مستبعدة بمراجعتك${alerts ? ` · ${alerts} عبارة تستحق فحص الصياغة من المكتبة` : ''}`;
       csv.disabled = urls.disabled = !plan?.batches.length;
       sampleDetails.hidden = !state.session;
     }

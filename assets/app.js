@@ -6,7 +6,7 @@
   const langLabel = lang => ({ ar: 'العربية', en: 'الإنجليزية', both: 'لغتان', mixed: 'لغتان' }[lang] || 'غير محددة');
   const storage = new C.StorageManager({ getItem: k => window.localStorage.getItem(k), setItem: (k, v) => window.localStorage.setItem(k, v) });
   const seed = window.HunterDefaults;
-  const freshState = () => ({ version: 1, categories: C.clone(seed), selected: seed.slice(0, 2).map(c => c.id), exportSelected: [], options: C.normalizeOptions({ platform: 'youtube' }), extra: '', draft: C.defaultDraft(), session: null, savedSessions: [], samples: [] });
+  const freshState = () => ({ version: 1, inputMode: 'direct', directTerms: '', categories: C.clone(seed), selected: seed.slice(0, 2).map(c => c.id), exportSelected: [], options: C.normalizeOptions({ platform: 'youtube' }), extra: '', draft: C.defaultDraft(), session: null, savedSessions: [], samples: [] });
   const loaded = storage.read(); let state = loaded.state || freshState(), writeBlocked = !!loaded.blocked, saveTimer, toastTimer, editingId = null, pendingConfirm = null, confirmToken = 0, stagedFiles = [], importResult = null, importBusy = false;
   const xTab = new C.XTab(window.open.bind(window));
   let researchUI = null, planTimer, sessionPlanSource = null, sessionPlan = null, renderedSession = null, renderedIndex = -1, renderedOpenedKey = '', resumedSessionName = '';
@@ -86,16 +86,26 @@
   const searchFields = { searchPlatform: 'platform', resultType: 'type', searchLanguage: 'language', batchSize: 'batchSize', videoBatchSize: 'videoBatchSize', googleBatchSize: 'googleBatchSize', googleMatch: 'googleMatch', googleSite: 'googleSite', googleExclude: 'googleExclude', since: 'since', until: 'until', account: 'accounts', searchExclude: 'exclude', requiredTerms: 'required', matchMode: 'match', noReplies: 'noReplies', noReposts: 'noReposts' };
   function syncSearchFields() { if (state.options.type === 'lists') state.options = C.editableOptions(state.options); for (const [field, name] of Object.entries(searchFields)) { if ($(field).type === 'checkbox') $(field).checked = state.options[name]; else $(field).value = Array.isArray(state.options[name]) ? state.options[name].join(', ') : state.options[name]; } $('extraTerms').value = state.extra; }
   function renderFilterIndicators() {
-    const activeCount = C.countActiveFilters(state.options, state.extra);
+    const activeCount = C.countActiveFilters(state.options, state.inputMode === 'direct' ? '' : state.extra);
     const badge = $('activeFiltersBadge');
     badge.textContent = activeCount === 1 ? '1 مفعّل' : `${activeCount} مفعّلة`;
     badge.hidden = !activeCount;
     const isDefault = !activeCount && (state.options.platform === 'google' ? Number(state.options.googleBatchSize) === 4 : state.options.platform !== 'x' ? Number(state.options.videoBatchSize) === 1 : state.options.type === 'latest' && state.options.language === 'all' && Number(state.options.batchSize) === 8);
     $('resetFilters').disabled = isDefault;
   }
-  function planned() { const collected = C.collectTerms(state.categories, state.selected, state.extra); return { ...C.buildPlan(collected.terms, state.options), duplicates: collected.duplicates }; }
+  function planned() { return C.buildSearchPlan(state); }
+  function renderSearchInput() {
+    const direct = state.inputMode === 'direct';
+    $('inputModeDirect').checked = direct; $('inputModeCategories').checked = !direct;
+    $('directSearchPanel').hidden = !direct; $('categorySearchPanel').hidden = direct;
+    $('categoryExtraField').hidden = direct; $('selectedCount').hidden = direct;
+    if ($('directTerms').value !== (state.directTerms || '')) $('directTerms').value = state.directTerms || '';
+    const count = direct ? C.collectSearchTerms(state) : null;
+    $('directTermsCount').textContent = count ? `${count.terms.length} مصطلح فريد${count.duplicates ? ` · ${count.duplicates} مكرر سيُزال` : ''} · الحد ${C.DIRECT_TERM_LIMIT}` : '';
+  }
   function renderPlan() {
     clearTimeout(planTimer); let plan = null;
+    renderSearchInput();
     const general = state.options.platform !== 'x', google = state.options.platform === 'google';
     $('xSearchSettings').hidden = general;
     $('videoSearchSettings').hidden = !general || google;
@@ -104,7 +114,7 @@
     $('platformSearchHint').textContent = google ? 'بحث ويب في Google: تُربط البدائل بـ OR، والكلمات المفتوحة هي الافتراضي. الهاشتاق نص بحث ويب. تتحكم Google في الفهرسة والنتائج وقد تطلب تحققًا بشريًا؛ افتح كل جولة بنفسك.' : general ? `البحث في ${C.platformLabel(state.options.platform)}: اختر عدد المصطلحات في الدفعة، أو 1 لبحث مستقل لكل عبارة أو هاشتاق. تبقى مرشحات X محفوظة عند العودة، ولا تُطبّق هنا.` : 'بحث X يجمع العبارات في دفعات ويطبّق مرشحاته. تُفتح النتائج بروابط مستقلة عند اختيارك.';
     renderFilterIndicators();
     try { plan = planned(); $('planTerms').textContent = plan.terms.length; $('planBatches').textContent = plan.batches.length; $('planDuplicates').textContent = plan.duplicates; $('planError').hidden = true; $('startSearch').disabled = !plan.terms.length; }
-    catch (e) { const terms = C.collectTerms(state.categories, state.selected, state.extra); $('planTerms').textContent = terms.terms.length; $('planDuplicates').textContent = terms.duplicates; $('planBatches').textContent = '—'; $('planError').textContent = e.message; $('planError').hidden = false; $('startSearch').disabled = true; }
+    catch (e) { const terms = C.collectSearchTerms(state); $('planTerms').textContent = terms.terms.length; $('planDuplicates').textContent = terms.duplicates; $('planBatches').textContent = '—'; $('planError').textContent = e.message; $('planError').hidden = false; $('startSearch').disabled = true; }
     $('startSearch').querySelector('span').textContent = state.session ? 'تجهيز جولات جديدة' : 'تجهيز جولات البحث'; renderSession(plan); researchUI?.refresh(plan);
   }
   function schedulePlan() { clearTimeout(planTimer); renderFilterIndicators(); planTimer = setTimeout(renderPlan, 200); }
@@ -129,7 +139,7 @@
     if (!session) { renderedSession = null; renderedIndex = -1; renderedOpenedKey = ''; return; }
     const plan = savedPlan();
     const filterSummary = sessionOptionsSummary(plan.options);
-    $('sessionContextMeta').textContent = `${resumedSessionName ? `جلسة مستأنفة «${resumedSessionName}»` : 'الجلسة الحالية'}: ${plan.terms.length} عبارة · ${plan.batches.length} دفعات${filterSummary ? ' · ' + filterSummary : ''}`;
+    $('sessionContextMeta').textContent = `${resumedSessionName ? `جلسة مستأنفة «${resumedSessionName}»` : 'الجلسة الحالية'} · ${session.inputMode === 'direct' ? 'بحث مباشر' : 'من التصنيفات'}: ${plan.terms.length} عبارة · ${plan.batches.length} دفعات${filterSummary ? ' · ' + filterSummary : ''}`;
     const stale = !!(currentPlan && C.isSessionStale(session, currentPlan));
     $('sessionStaleNotice').hidden = !stale;
     if (stale) {
@@ -183,7 +193,7 @@
     }
     renderSessionPosition(plan); saveNow();
   }
-  function startSearch() { try { const plan = planned(); if (!plan.batches.length) return toast('اختر تصنيفًا أو أضف عبارات للبحث.'); resumedSessionName = ''; state.session = { terms: plan.terms, options: plan.options, index: 0, startedAt: new Date().toISOString() }; renderPlan(); saveNow(); toast('الجولات جاهزة في الجدول. افتح أي جولة، أو استخدم Ctrl مع النقر لفتحها في الخلفية.'); } catch (e) { toast(e.message); } }
+  function startSearch() { try { const plan = planned(); if (!plan.batches.length) return toast(state.inputMode === 'direct' ? 'اكتب عبارة أو هاشتاقًا في البحث المباشر أولًا.' : 'اختر تصنيفًا أو أضف عبارات للبحث.'); resumedSessionName = ''; state.session = { inputMode: plan.inputMode, terms: plan.terms, options: plan.options, index: 0, startedAt: new Date().toISOString() }; renderPlan(); saveNow(); toast('الجولات جاهزة في الجدول. افتح أي جولة، أو استخدم Ctrl مع النقر لفتحها في الخلفية.'); } catch (e) { toast(e.message); } }
   function duplicateCategory(id) {
     if (state.categories.length >= C.LIMIT) return toast(`بلغت المكتبة الحد الأقصى (${C.LIMIT} تصنيفًا). احذف أو ادمج تصنيفًا أولًا.`);
     const source = state.categories.find(c => c.id === id); if (!source) return;
@@ -219,7 +229,7 @@
       const exportChoice = node('label', 'library-export-choice'), check = node('input'); check.type = 'checkbox'; check.checked = state.exportSelected.includes(c.id); check.setAttribute('aria-label', 'تصدير ' + c.title); exportChoice.append(check, node('span', '', 'اختيار للتصدير'));
       check.addEventListener('change', () => { state.exportSelected = check.checked ? [...new Set([...state.exportSelected, c.id])] : state.exportSelected.filter(id => id !== c.id); card.classList.toggle('export-selected', check.checked); renderExportSelection(); scheduleSave(); });
       edit.setAttribute('aria-label', 'تحرير ' + c.title); del.setAttribute('aria-label', 'حذف ' + c.title); search.setAttribute('aria-label', 'البحث بتصنيف ' + c.title);
-      edit.addEventListener('click', () => editCategory(c.id)); search.addEventListener('click', () => { if (!state.selected.includes(c.id)) state.selected.push(c.id); changed('أُضيف التصنيف إلى اختيارات البحث.'); location.hash = 'search'; });
+      edit.addEventListener('click', () => editCategory(c.id)); search.addEventListener('click', () => { state.inputMode = 'categories'; if (!state.selected.includes(c.id)) state.selected.push(c.id); changed('أُضيف التصنيف إلى اختيارات البحث.'); location.hash = 'search'; });
       del.addEventListener('click', () => confirmAction('حذف التصنيف', `سيُحذف «${c.title}» من المكتبة المحلية. يمكنك تنزيل نسخة احتياطية قبل الحذف من الشريط العلوي.`, () => { state.categories = state.categories.filter(x => x.id !== c.id); state.selected = state.selected.filter(x => x !== c.id); state.exportSelected = state.exportSelected.filter(x => x !== c.id); changed('حُذف التصنيف.'); }));
       actions.append(review, edit, preset, dup, search, del); card.append(head, title, description, terms, quality, exportChoice, actions); list.append(card);
     }
@@ -319,7 +329,7 @@
       }
       // Commit categories and selection only after all proposed settings validate.
       state.categories = result.categories;
-      if (goSearch) { state.selected = ids; state.extra = ''; state.options = nextOptions; lastValidOptions = C.clone(nextOptions); syncSearchFields(); }
+      if (goSearch) { state.inputMode = 'categories'; state.selected = ids; state.extra = ''; state.options = nextOptions; lastValidOptions = C.clone(nextOptions); syncSearchFields(); }
       changed(`أُضيفت المجموعات إلى المكتبة${result.merged ? ' مع دمج المتشابه' : ''}${result.renamed ? ' مع تمييز الأسماء المتشابهة' : ''}.`);
       if (goSearch) location.hash = 'search'; else if (goReview && ids.length) { location.hash = 'library'; route(); researchUI.review(ids[0]); }
     } catch (e) { toast(e.message); }
@@ -356,13 +366,13 @@
       const card = node('article', 'saved-session-card'), plan = C.buildPlan(s.terms, s.options), openedCount = (s.opened || []).length;
       const head = node('div', 'saved-session-head'), title = node('h3', '', s.name); title.dir = 'auto';
       head.append(title, node('span', 'pill', `${plan.batches.length} جولات`));
-      const meta = node('p', 'saved-session-meta', `المنصة: ${C.platformLabel(s.options.platform)} · المحددة: ${s.index + 1} من ${plan.batches.length} · فُتحت ${openedCount} · ${s.terms.length} عبارة`);
+      const meta = node('p', 'saved-session-meta', `${s.inputMode === 'direct' ? 'بحث مباشر' : 'من التصنيفات'} · المنصة: ${C.platformLabel(s.options.platform)} · المحددة: ${s.index + 1} من ${plan.batches.length} · فُتحت ${openedCount} · ${s.terms.length} عبارة`);
       const stamp = node('small', 'saved-session-date', 'حُفظت في: ' + fmt.format(new Date(s.savedAt)));
       const actions = node('div', 'actions');
       const resumeBtn = node('button', 'button primary small', 'استئناف الجلسة'); resumeBtn.type = 'button';
       resumeBtn.addEventListener('click', () => {
         resumedSessionName = s.name;
-        state.session = { terms: C.clone(s.terms), options: C.clone(s.options), index: s.index, startedAt: s.startedAt || '', ...(s.opened?.length ? { opened: [...s.opened] } : {}) };
+        state.session = { ...(s.inputMode !== undefined ? { inputMode: s.inputMode } : {}), terms: C.clone(s.terms), options: C.clone(s.options), index: s.index, startedAt: s.startedAt || '', ...(s.opened?.length ? { opened: [...s.opened] } : {}) };
         closeDialog('sessionsDialog'); renderPlan(); saveNow();
         toast(`استُؤنفت الجلسة «${s.name}» (${plan.batches.length} دفعات). بقيت اختياراتك بالأعلى دون تغيير.`);
       });
@@ -391,7 +401,7 @@
   function openSaveSessionDialog() {
     if (!state.session) return toast('جهّز جولات البحث أولًا قبل حفظ الجلسة.');
     const chosenTitles = state.categories.filter(c => state.selected.includes(c.id)).map(c => c.title).slice(0, 2);
-    const defaultName = C.sliceSafe(resumedSessionName || (chosenTitles.length ? chosenTitles.join(' + ') : `جلسة ${dateStamp()}`), 65);
+    const defaultName = C.sliceSafe(resumedSessionName || (state.session.inputMode === 'direct' ? `بحث مباشر: ${state.session.terms[0]}` : chosenTitles.length ? chosenTitles.join(' + ') : `جلسة ${dateStamp()}`), 65);
     $('sessionNameInput').value = defaultName; $('saveSessionError').hidden = true;
     showDialog('saveSessionDialog'); $('sessionNameInput').focus(); $('sessionNameInput').select();
   }
@@ -455,8 +465,13 @@
   });
   // Text filters update without waiting for blur.
   for (const field of ['account', 'searchExclude', 'requiredTerms', 'googleSite', 'googleExclude']) $(field).addEventListener('input', () => { state.options[searchFields[field]] = $(field).value; schedulePlan(); scheduleSave(); });
+  for (const [field, mode] of [['inputModeDirect', 'direct'], ['inputModeCategories', 'categories']]) $(field).addEventListener('change', () => {
+    if (!$(field).checked) return;
+    state.inputMode = mode; renderPlan(); scheduleSave();
+  });
+  $('directTerms').addEventListener('input', () => { state.directTerms = $('directTerms').value; schedulePlan(); scheduleSave(); });
   $('extraTerms').addEventListener('input', () => { state.extra = $('extraTerms').value; schedulePlan(); scheduleSave(); });
-  $('resetFilters').addEventListener('click', () => { try { const options = C.resetSearchOptions(state.options, lastValidOptions); state.options = options; state.extra = ''; lastValidOptions = C.clone(options); syncSearchFields(); renderPlan(); scheduleSave(); toast('أُعيد ضبط مرشحات المنصة الحالية؛ حُفظت إعدادات المنصات الأخرى.'); } catch (error) { toast(error.message); } });
+  $('resetFilters').addEventListener('click', () => { try { const options = C.resetSearchOptions(state.options, lastValidOptions); state.options = options; if (state.inputMode !== 'direct') state.extra = ''; lastValidOptions = C.clone(options); syncSearchFields(); renderPlan(); scheduleSave(); toast('أُعيد ضبط مرشحات المنصة الحالية؛ حُفظت إعدادات المنصات الأخرى.'); } catch (error) { toast(error.message); } });
   $('categoryFilter').addEventListener('input', renderChoices); $('libraryFilter').addEventListener('input', renderLibrary); $('libraryStatusFilter').addEventListener('change', renderLibrary);
   $('selectVisible').addEventListener('click', () => { state.selected = [...new Set([...state.selected, ...filteredCategories($('categoryFilter').value).map(c => c.id)])]; changed(); });
   $('clearSelection').addEventListener('click', () => { state.selected = []; changed(); });

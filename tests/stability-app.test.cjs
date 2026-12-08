@@ -13,6 +13,10 @@ test('actual generator function keeps selected video batching and independent Go
 test('shared generator sends exclusions to currently selected Google and retains the previous session',()=>{
  const e=environment(C.normalizeOptions({platform:'google'}),{platform:'all',useExclusions:true,exclusions:['وظائف']});e.ctx.state.session={id:'unchanged'};vm.runInContext('saveGenerated(true)',e.ctx);assert.equal(e.ctx.state.options.googleExclude,'وظائف');assert.equal(e.ctx.state.session.id,'unchanged');
 });
+
+test('generator add-and-search explicitly returns to category mode and preserves direct text',()=>{
+ const e=environment(C.normalizeOptions({platform:'google'}));e.ctx.state.inputMode='direct';e.ctx.state.directTerms='بحث شخصي محفوظ';vm.runInContext('saveGenerated(true)',e.ctx);assert.equal(e.ctx.state.inputMode,'categories');assert.equal(e.ctx.state.directTerms,'بحث شخصي محفوظ');assert.deepEqual(Array.from(e.ctx.state.selected),['new']);
+});
 test('generator validation failure leaves categories, selection, extra text and options intact',()=>{
  const e=environment({...C.normalizeOptions({platform:'google'}),googleSite:'bad/path'},{platform:'all'}),before=JSON.stringify(e.ctx.state);vm.runInContext('saveGenerated(true)',e.ctx);assert.equal(JSON.stringify(e.ctx.state),before);assert.ok(e.messages[0].includes('نطاق'));
 });
