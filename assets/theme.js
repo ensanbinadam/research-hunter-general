@@ -48,6 +48,7 @@
     media.addEventListener('change', () => { if (get() === 'auto') apply('auto'); });
   }
 
+  if (typeof window.addEventListener === 'function') window.addEventListener('storage', event => { if (event.key === KEY || event.key === null) { memoryMode = 'auto'; apply(get()); } });
   apply(get());
   window.HunterTheme = { MODES, get, set, resolved, apply, cycle, subscribe };
 })();

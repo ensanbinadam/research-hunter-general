@@ -15,6 +15,11 @@
   const unique = values => { const seen = new Set(); return values.filter(t => { const k = key(t); if (!k || seen.has(k)) return false; seen.add(k); return true; }); };
   const id = () => 'custom-' + (globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
   const clone = value => JSON.parse(JSON.stringify(value));
+  function sliceSafe(value, length) {
+    const text = String(value), end = Math.max(0, length);
+    const last = text.charCodeAt(end - 1);
+    return text.slice(0, text.length > end && last >= 0xd800 && last <= 0xdbff ? end - 1 : end);
+  }
   function parseTerms(value) {
     return unique(String(value).replace(/\\(?=[#,،])/g, '').split(/[,،;؛\n\r]+/u).map(t => t.replace(/^\s*(?:[-•*]\s+|[\d\u0660-\u0669]+[.)]\s+)/u, '').trim().replace(/^["“”`]+|["“”`]+$/gu, '').trim()).filter(Boolean));
   }
@@ -34,7 +39,8 @@
     return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
   }
   function sourceUrl(value) {
-    if (!value) return '';
+    if (value == null || value === '') return '';
+    if (typeof value !== 'string') throw Error('رابط الشاهد يجب أن يكون نصًا.');
     let url; try { url = new URL(value); } catch { throw Error('رابط الشاهد غير صالح.'); }
     if (url.protocol !== 'https:' || url.username || url.password || url.href.length > 2000) throw Error('استخدم رابط شاهد آمنًا يبدأ بـ https:// دون بيانات دخول.');
     return url.href;
@@ -52,9 +58,9 @@
     if (!Array.isArray(value) || value.length > 30) throw Error('شواهد الحسابات غير صالحة.');
     const result = [];
     for (const a of value) {
-      if (!a || typeof a.handle !== 'string') throw Error('بيانات الحساب غير صالحة.');
+      if (!a || typeof a.handle !== 'string' || a.note != null && typeof a.note !== 'string') throw Error('بيانات الحساب غير صالحة.');
       const handle = parseAccounts([a.handle])[0]; if (!handle || result.some(x => key(x.handle) === key(handle))) continue;
-      result.push({ handle, sourceUrl: sourceUrl(a.sourceUrl || ''), observedAt: validDate(a.observedAt) ? a.observedAt : '', note: String(a.note || '').slice(0, 1000) });
+      result.push({ handle, sourceUrl: sourceUrl(a.sourceUrl ?? ''), observedAt: validDate(a.observedAt) ? a.observedAt : '', note: (a.note || '').slice(0, 1000) });
     }
     return result;
   }
@@ -81,7 +87,7 @@
     if (term.length > 120) reasons.push('أطول من حد التصدير للإضافة');
     if (term.startsWith('#') && !validHashtag(term)) reasons.push('صياغة هاشتاق غير صحيحة');
     if (!cleanText(term)) reasons.push('عبارة غير صالحة للاستعلام بعد إزالة علامات التنصيص');
-    if (/(?:^|\s)-?(?:from|to|since|until|lang|filter|is|url|list|near|within|min_faves|min_reposts|min_retweets|min_replies):/i.test(term)) reasons.push('أمر بحث داخل عبارة؛ استخدم حقول قالب البحث');
+    if (/(?:^|\s)-?(?:from|to|since|until|lang|filter|is|url|list|near|within|min_faves|min_reposts|min_retweets|min_replies|site|filetype|inurl|intitle|intext):/i.test(term)) reasons.push('أمر بحث داخل عبارة؛ استخدم حقول قالب البحث');
     if (/^@[a-zA-Z0-9_]{1,15}$/.test(term.trim())) reasons.push('اسم حساب داخل عبارة؛ ضعه في حقل الحسابات في قالب البحث');
     if (/https?:\/\//i.test(term)) reasons.push('رابط داخل عبارة؛ ضعه في حقل الشاهد');
     if (!term.startsWith('#') && [...term.trim()].length === 1) reasons.push('مصطلح من حرف واحد؛ قد يجلب نتائج غير مرتبطة');
@@ -147,12 +153,16 @@
         const reviews = [...currentReviews, ...(c.reviews || []).filter(r => !reviewedKeys.has(key(r.term)))];
         if (reviews.length) existing.reviews = normalizeReviews(reviews, existing.terms);
         if (!existing.preset && c.preset) existing.preset = clone(c.preset);
-        if (c.accountSources?.length) existing.accountSources = normalizeAccountSources([...(existing.accountSources || []), ...c.accountSources].slice(0, 30));
+        if (c.accountSources?.length) {
+          const accounts = new Map();
+          for (const account of [...(existing.accountSources || []), ...c.accountSources]) if (!accounts.has(key(account.handle))) accounts.set(key(account.handle), account);
+          existing.accountSources = normalizeAccountSources([...accounts.values()].slice(0, 30));
+        }
         if (!targetIds.includes(existing.id)) targetIds.push(existing.id);
         merged++; continue;
       }
       const original = c.title; let n = 2;
-      while (categories.some(e => key(e.title) === key(c.title))) { const tail = ` (${n++})`; c.title = original.slice(0, 65 - tail.length) + tail; }
+      while (categories.some(e => key(e.title) === key(c.title))) { const tail = ` (${n++})`; c.title = sliceSafe(original, 65 - tail.length) + tail; }
       if (c.title !== original) renamed++;
       while (categories.some(e => e.id === c.id)) c.id = id();
       categories.push(c);
@@ -162,10 +172,29 @@
   }
   function extractJsonBlock(text) {
     const trimmed = String(text).trim();
-    const stripped = trimmed.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-    if (stripped.startsWith('{')) return stripped;
-    const fenced = trimmed.match(/```(?:json)?\s*(\{[\s\S]*?\})\s*```/i);
-    if (fenced) return fenced[1].trim();
+    if (trimmed.startsWith('{')) return trimmed;
+    // Each character is visited a bounded number of times. A fence inside a
+    // JSON string is data, including when prose surrounds the code block.
+    let cursor = 0;
+    while (cursor < trimmed.length) {
+      const fence = trimmed.indexOf('```', cursor);
+      if (fence < 0) break;
+      let start = fence + 3;
+      if (trimmed.slice(start, start + 4).toLowerCase() === 'json') start += 4;
+      while (start < trimmed.length && /\s/u.test(trimmed[start])) start++;
+      if (trimmed[start] !== '{') { cursor = Math.max(start, fence + 3); continue; }
+      let quoted = false, escaped = false;
+      for (let i = start; i < trimmed.length; i++) {
+        const char = trimmed[i];
+        if (quoted) {
+          if (escaped) escaped = false;
+          else if (char === '\\') escaped = true;
+          else if (char === '"') quoted = false;
+        } else if (char === '"') quoted = true;
+        else if (trimmed.startsWith('```', i)) return trimmed.slice(start, i).trim();
+      }
+      return trimmed.slice(start).trim();
+    }
     if (trimmed.includes('"research-hunter-draft"') && !/^(?:#{1,6}\s*)?(?:\[)?(?:AR_PHRASES|AR_HASHTAGS|EN_PHRASES|EN_HASHTAGS)(?:\])?\s*[:：-]?/im.test(trimmed)) {
       const start = trimmed.indexOf('{'), end = trimmed.lastIndexOf('}');
       if (start !== -1 && end > start) return trimmed.slice(start, end + 1);
@@ -281,11 +310,11 @@
         data = JSON.parse(urls.text); copyCleanup = cleaned.removed; copyUrlCleanup = urls.repaired; copySpacingCleanup = spacing.replaced;
       } catch { throw Error('إجابة JSON غير صالحة. اطلب من أداة الذكاء تصحيحها دون تغيير المحتوى.'); }
     }
-    if (data.format !== 'research-hunter-draft' || data.version !== 1 || !data.groups || typeof data.groups !== 'object') throw Error('استخدم بنية research-hunter-draft الإصدار 1 كما في البرومبت.');
+    if (!data || typeof data !== 'object' || Array.isArray(data) || data.format !== 'research-hunter-draft' || data.version !== 1 || !data.groups || typeof data.groups !== 'object' || Array.isArray(data.groups)) throw Error('استخدم بنية research-hunter-draft الإصدار 1 كما في البرومبت.');
     const unexpected = Object.keys(data.groups).filter(name => !SECTIONS.some(s => s.key === name));
     if (unexpected.length) throw Error('مجموعات غير مدعومة في JSON: ' + unexpected.join('، ') + '. استخدم الأقسام الأربعة فقط، والحسابات والاستبعادات في حقولها المخصصة.');
     const groups = Object.fromEntries(SECTIONS.map(s => [s.key, []])), evidence = []; let invalid = 0;
-    const safeSource = value => { try { return sourceUrl(value || ''); } catch { invalid++; return ''; } };
+    const safeSource = value => { try { return sourceUrl(value ?? ''); } catch { invalid++; return ''; } };
     for (const s of SECTIONS) {
       const items = data.groups[s.key] || [];
       if (!Array.isArray(items) || items.length > 2000) throw Error('كل مجموعة في الإجابة يجب أن تكون قائمة، حتى 2000 مصطلح.');
@@ -296,7 +325,8 @@
         if (/[,،;؛]/u.test(term)) throw Error('مصطلح في JSON يحتوي فاصلة داخلية. اطلب إعادة صياغته دون فاصلة حتى لا ينقسم عند تحريره.');
         if (term.startsWith('#') && !validHashtag(term)) { invalid++; continue; }
         const section = s.language.toUpperCase() + (term.startsWith('#') ? '_HASHTAGS' : '_PHRASES'); groups[section].push(term);
-        const url = safeSource(item.sourceUrl), checkedAt = validDate(item.observedAt) ? item.observedAt : '', note = String(item.note || '').trim().slice(0, 1000);
+        const url = safeSource(item.sourceUrl), checkedAt = validDate(item.observedAt) ? item.observedAt : '', note = typeof item.note === 'string' ? item.note.trim().slice(0, 1000) : '';
+        if (item.note != null && typeof item.note !== 'string') invalid++;
         if (item.observedAt && !checkedAt) invalid++;
         if (url || note || checkedAt) evidence.push({ term, status: 'candidate', sourceUrl: url, checkedAt, note });
       }
@@ -309,7 +339,8 @@
       if (!item || typeof item.handle !== 'string') { invalid++; continue; }
       let handle; try { handle = parseAccounts([item.handle])[0]; } catch { invalid++; continue; }
       if (!handle || accounts.some(a => key(a.handle) === key(handle))) continue;
-      accounts.push({ handle, sourceUrl: safeSource(item.sourceUrl), observedAt: validDate(item.observedAt) ? item.observedAt : '', note: String(item.note || '').slice(0, 1000) });
+      if (item.note != null && typeof item.note !== 'string') invalid++;
+      accounts.push({ handle, sourceUrl: safeSource(item.sourceUrl), observedAt: validDate(item.observedAt) ? item.observedAt : '', note: typeof item.note === 'string' ? item.note.slice(0, 1000) : '' });
     }
     if (data.exclusions != null && (!Array.isArray(data.exclusions) || data.exclusions.some(t => typeof t !== 'string' || t.length > 120) || data.exclusions.length > 30)) throw Error('قائمة الاستبعادات المقترحة غير صالحة.');
     return { groups, evidence, accounts, exclusions: unique(data.exclusions || []), invalid, ...(copyCleanup ? { copyCleanup } : {}), ...(copyUrlCleanup ? { copyUrlCleanup } : {}), ...(copySpacingCleanup ? { copySpacingCleanup } : {}) };
@@ -319,7 +350,11 @@
     if (!['all', 'x', 'youtube', 'tiktok', 'google'].includes(platform)) throw Error('منصة المولّد غير صالحة.');
     const platformName = platform === 'all' ? 'X ويوتيوب وتيك توك وGoogle (مصطلحات مشتركة)' : platformLabel(platform);
     if (!draft.topic?.trim()) throw Error('اكتب موضوع البحث أولًا.');
-    const wanted = SECTIONS.filter(s => (draft.language === 'both' || s.language === draft.language) && (draft.mode === 'both' || (draft.mode === 'hashtags') === s.hashtag));
+    const language = ['both', 'ar', 'en'].includes(draft.language) ? draft.language : 'both';
+    const mode = ['both', 'phrases', 'hashtags'].includes(draft.mode) ? draft.mode : 'both';
+    const wanted = SECTIONS.filter(s => (language === 'both' || s.language === language) && (mode === 'both' || (mode === 'hashtags') === s.hashtag));
+    const targets = { posts: 'منشورات ذات صلة مباشرة', accounts: 'حسابات متخصصة تنشر بانتظام', both: 'حسابات ومنشورات متخصصة' };
+    const precisions = { high: 'دقيقة ومحددة؛ تجنب الكلمات العامة والملتبسة', balanced: 'متوازنة بين الدقة والشمول', wide: 'واسعة مع الالتزام بالموضوع' };
     const example = { format: 'research-hunter-draft', version: 1, groups: Object.fromEntries(wanted.map(s => [s.key, [{ term: s.hashtag ? '#وسم_متخصص' : 'مصطلح متخصص', sourceUrl: '', observedAt: '', note: '' }]])), accounts: [], exclusions: [] };
     return [
       'أنت خبير في إعداد مصطلحات بحث دقيقة لأداة الصياد الباحث — نسخة بحث عامة.',
@@ -327,12 +362,12 @@
       'اختر مفردات مناسبة للمنصة المحددة؛ وإذا كانت مشتركة فاجعلها قابلة للاستخدام على المنصات الأربع، ولا تدّعِ شيوعها في أي منصة دون شاهد منها.',
       platform === 'google' ? 'الهدف بحث ويب متخصص: فضّل المصطلحات التي تظهر في صفحات ومقالات ومراجع التخصص. الهاشتاقات نصوص بحث ويب وليست تبويب وسوم. لا تضع site: أو أوامر بحث داخل term؛ اختر الموقع والاستبعادات في الباحث بصورة مستقلة.' : 'يمكن استخدام التصنيفات نفسها على أكثر من منصة مع مراجعة النتائج.',
       `الموضوع: ${draft.topic.trim()}`,
-      `الهدف: ${{ posts: 'منشورات ذات صلة مباشرة', accounts: 'حسابات متخصصة تنشر بانتظام', both: 'حسابات ومنشورات متخصصة' }[draft.target] || 'منشورات متخصصة'}.`,
+      `الهدف: ${Object.hasOwn(targets, draft.target) ? targets[draft.target] : targets.both}.`,
       `التفاصيل: ${draft.context?.trim() || 'لا توجد.'}`,
       `النطاق الجغرافي أو المهني: ${draft.scope?.trim() || 'حدده من السياق؛ لا تفترض نطاقًا غير مذكور.'}`,
       `الفترة المقصودة: ${draft.timeframe?.trim() || 'لم تُحدد؛ لا تدّعِ حداثة المعلومات دون تحقق.'}`,
       `موضوعات يجب تجنبها: ${draft.exclude?.trim() || 'لا توجد.'}`,
-      `مستوى الدقة: ${{ high: 'دقيقة ومحددة؛ تجنب الكلمات العامة والملتبسة', balanced: 'متوازنة بين الدقة والشمول', wide: 'واسعة مع الالتزام بالموضوع' }[draft.precision] || 'متوازنة'}.`,
+      `مستوى الدقة: ${Object.hasOwn(precisions, draft.precision) ? precisions[draft.precision] : precisions.high}.`,
       `اقترح نحو ${Math.max(5, Math.min(100, Number(draft.count) || 20))} مصطلحًا لكل قسم، دون حشو لإكمال العدد.`, '',
       'اختبر صلة كل مصطلح بهدف البحث: تجنب الكلمات العامة والموضوعات المجاورة التي تجلب ضجيجًا. فضّل التسميات المتخصصة والاختصارات وتنويعات الكتابة المستخدمة فعلًا؛ لا تخترع تنويعات لمجرد زيادة العدد.',
       'افصل العبارات عن الوسوم. الهاشتاق يبدأ بـ # ولا يحتوي مسافات. لا تضع أوامر from: أو since: أو filter: أو روابط داخل term؛ تُختار مرشحات البحث بصورة مستقلة عن المصطلح.',
@@ -361,9 +396,11 @@
   function googleSite(value = '') {
     if (typeof value !== 'string' || value.length > 300) throw Error('اكتب نطاق موقع صالحًا للبحث في Google.');
     if (!value.trim()) return '';
+    if (/[\u0000-\u001f\u007f]/u.test(value) || /[\s?#]/u.test(value.trim())) throw Error('اكتب نطاقًا فقط دون مسافات أو أوامر بحث.');
     let url;
     try { url = new URL(value.includes('://') ? value.trim() : 'https://' + value.trim()); } catch { throw Error('اكتب نطاق موقع صالحًا، مثل example.org.'); }
-    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.port || url.pathname !== '/' || url.search || url.hash || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(url.hostname)) throw Error('اكتب نطاقًا فقط دون مسار أو أوامر بحث، مثل example.org.');
+    const labels = url.hostname.split('.'), tld = labels.at(-1);
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.port || url.pathname !== '/' || url.search || url.hash || url.hostname.length > 253 || labels.length < 2 || labels.some(label => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label)) || !/^(?:[a-z]{2,63}|xn--[a-z0-9-]+)$/i.test(tld)) throw Error('اكتب نطاقًا فقط دون مسار أو أوامر بحث، مثل example.org.');
     return url.hostname.toLowerCase();
   }
   function googleLiteral(term, match = 'words') {
@@ -402,6 +439,29 @@
     if (result.type === 'lists') result.type = 'latest';
     return result;
   }
+  const OPTION_GROUPS = [
+    { platforms: ['x'], fields: ['type', 'language', 'batchSize', 'since', 'until', 'accounts', 'account', 'exclude', 'required', 'match', 'noReplies', 'noReposts'], label: 'X' },
+    { platforms: ['youtube', 'tiktok'], fields: ['videoBatchSize'], label: 'يوتيوب وتيك توك' },
+    { platforms: ['google'], fields: ['googleBatchSize', 'googleMatch', 'googleSite', 'googleExclude'], label: 'Google' }
+  ];
+  // Keep the active form strict. Only invalid, now-hidden groups fall back to
+  // their last valid values, with an explicit notice from the caller.
+  function recoverInactiveOptions(options, fallback) {
+    const baseline = normalizeOptions(fallback), next = { ...baseline, ...options }, repaired = [];
+    const platform = normalizePlatform(next.platform);
+    for (const group of OPTION_GROUPS) {
+      if (group.platforms.includes(platform)) continue;
+      const fields = Object.fromEntries(group.fields.map(name => [name, next[name]]));
+      try { normalizeOptions({ ...baseline, ...fields }); }
+      catch { for (const name of group.fields) next[name] = baseline[name]; repaired.push(group.label); }
+    }
+    return { options: next, repaired };
+  }
+  function resetSearchOptions(options, fallback) {
+    const platform = normalizePlatform(options.platform), defaults = normalizeOptions({ platform }), next = { ...options };
+    for (const group of OPTION_GROUPS) if (group.platforms.includes(platform)) for (const name of group.fields) next[name] = defaults[name];
+    return normalizeOptions(recoverInactiveOptions(next, fallback).options);
+  }
   function searchUrl(query, type = 'latest', platform = 'x') {
     normalizePlatform(platform);
     if (platform === 'google') return 'https://www.google.com/search?' + new URLSearchParams({ q: query });
@@ -410,6 +470,12 @@
     const params = new URLSearchParams({ q: query, src: 'typed_query' });
     if (type !== 'top') params.set('f', { latest: 'live', users: 'user', media: 'media', lists: 'list' }[type]);
     return 'https://x.com/search?' + params.toString();
+  }
+  function reviewTermUrl(term, options = {}) {
+    const platform = normalizePlatform(options.platform);
+    const query = platform === 'x' ? '(' + literal(term) + ')' : platform === 'google' ? googleLiteral(term, options.googleMatch === 'exact' ? 'exact' : 'words') : cleanText(term);
+    if (!query) throw Error('توجد عبارة فارغة بعد تنظيف علامات الاستعلام.');
+    return searchUrl(query, 'latest', platform);
   }
   function buildPlan(terms, rawOptions = {}) {
     const options = normalizeOptions(rawOptions);
@@ -480,7 +546,7 @@
     return { options, terms: unique(terms), batches: batches.map(batch => ({ terms: batch, query: makeQuery(batch), url: searchUrl(makeQuery(batch), options.type) })) };
   }
   function countActiveFilters(options = {}, extra = '') {
-    if (options.platform === 'google') return [options.googleSite, String(options.googleExclude || '').trim(), options.googleMatch === 'exact', String(extra || '').trim()].filter(Boolean).length;
+    if (options.platform === 'google') return [String(options.googleSite || '').trim(), String(options.googleExclude || '').trim(), options.googleMatch === 'exact', String(extra || '').trim()].filter(Boolean).length;
     if ((options.platform && options.platform !== 'x') || options.type === 'lists') return String(extra || '').trim() ? 1 : 0;
     let count = 0;
     const rawAccounts = Array.isArray(options.accounts) ? options.accounts.filter(Boolean).length : String(options.accounts ?? options.account ?? '').trim() ? 1 : 0;
@@ -507,6 +573,7 @@
     for (const name of ['platform', 'topic', 'context', 'scope', 'timeframe', 'exclude', 'language', 'mode', 'target', 'precision', 'count', 'prompt', 'reply']) if (typeof d[name] === 'string') base[name] = d[name].slice(0, name === 'reply' ? 150000 : name === 'prompt' ? 20000 : 10000);
     for (const s of SECTIONS) if (d.groups?.[s.key]) { const g = d.groups[s.key]; base.groups[s.key] = { title: typeof g.title === 'string' ? g.title.slice(0, 65) : '', description: typeof g.description === 'string' ? g.description.slice(0, 160) : '', terms: typeof g.terms === 'string' ? g.terms.slice(0, 150000) : '', include: g.include !== false }; }
     if (!['all', 'x', 'youtube', 'tiktok', 'google'].includes(base.platform)) throw Error('منصة المولّد غير صالحة.');
+    for (const [name, allowed] of Object.entries({ language: ['both', 'ar', 'en'], mode: ['both', 'phrases', 'hashtags'], target: ['both', 'accounts', 'posts'], precision: ['high', 'balanced', 'wide'] })) if (!allowed.includes(base[name])) throw Error('خيارات مسودة المولّد غير صالحة.');
     const terms = SECTIONS.flatMap(s => parseTerms(base.groups[s.key].terms));
     base.evidence = normalizeReviews(d.evidence, terms);
     base.accounts = normalizeAccountSources(d.accounts);
@@ -581,7 +648,11 @@
     try { repaired.draft = validateDraft(raw.draft); }
     catch {
       const d = raw.draft && typeof raw.draft === 'object' && !Array.isArray(raw.draft) ? raw.draft : {};
-      const draft = validateDraft({ ...d, evidence: [], accounts: [], selectedAccounts: [] });
+      const repairedDraft = { ...d, evidence: [], accounts: [], selectedAccounts: [] }, defaults = defaultDraft();
+      for (const [name, allowed] of Object.entries({ platform: ['all', 'x', 'youtube', 'tiktok', 'google'], language: ['both', 'ar', 'en'], mode: ['both', 'phrases', 'hashtags'], target: ['both', 'accounts', 'posts'], precision: ['high', 'balanced', 'wide'] })) {
+        if (d[name] != null && !allowed.includes(d[name])) { repairedDraft[name] = defaults[name]; repairs.push(name === 'platform' ? 'منصة المسودة' : 'خيارات المسودة'); }
+      }
+      const draft = validateDraft(repairedDraft);
       const terms = SECTIONS.flatMap(s => parseTerms(draft.groups[s.key].terms));
       try { draft.evidence = normalizeReviews(d.evidence, terms); } catch { repairs.push('شواهد المسودة'); }
       try { draft.accounts = normalizeAccountSources(d.accounts); } catch { repairs.push('حسابات المسودة'); }
@@ -683,10 +754,11 @@
     if (!sample || !Number.isInteger(sample.reviewed) || sample.reviewed < 1 || sample.reviewed > 10000 || !Number.isInteger(sample.relevant) || sample.relevant < 0 || sample.relevant > sample.reviewed) throw Error('أدخل عدد النتائج التي راجعتها وعدد الملائم منها؛ الملائم لا يتجاوز العدد الكلي للعينة.');
     if (typeof sample.label !== 'string' || !sample.label.trim() || sample.label.length > 65 || typeof sample.query !== 'string' || sample.query.length > 2000) throw Error('اسم تجربة المراجعة أو الاستعلام غير صالح.');
     if (sample.recordedAt != null && (typeof sample.recordedAt !== 'string' || !Number.isFinite(Date.parse(sample.recordedAt)))) throw Error('تاريخ سجل المراجعة غير صالح.');
-    return { platform: normalizePlatform(sample.platform), id: typeof sample.id === 'string' ? sample.id.slice(0, 90) : id(), label: sample.label.trim(), reviewed: sample.reviewed, relevant: sample.relevant, query: sample.query, type: ['top', 'latest', 'users', 'media', 'lists'].includes(sample.type) ? sample.type : 'latest', recordedAt: sample.recordedAt ? new Date(sample.recordedAt).toISOString() : new Date().toISOString(), note: String(sample.note || '').slice(0, 1000) };
+    if (sample.note != null && typeof sample.note !== 'string') throw Error('ملاحظة العينة يجب أن تكون نصًا.');
+    return { platform: normalizePlatform(sample.platform), id: typeof sample.id === 'string' && sample.id.trim() ? sample.id.trim().slice(0, 90) : id(), label: sample.label.trim(), reviewed: sample.reviewed, relevant: sample.relevant, query: sample.query, type: ['top', 'latest', 'users', 'media', 'lists'].includes(sample.type) ? sample.type : 'latest', recordedAt: sample.recordedAt ? new Date(sample.recordedAt).toISOString() : new Date().toISOString(), note: (sample.note || '').slice(0, 1000) };
   }
   function csvCell(value) {
-    let text = String(value ?? ''); if (/^[\s]*[=+\-@]/u.test(text)) text = "'" + text;
+    let text = String(value ?? ''); if (/^[\s\u0000-\u001f]*[=+\-@＝＋－＠]|^[\t\r\n]/u.test(text)) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   }
   function planCSV(plan) {
@@ -754,5 +826,5 @@
     constructor(open) { this.open = open; }
     navigate(url) { return openSearchTab(this.open, url); }
   }
-  return { GOOGLE_LIMITS, LIMIT, SAVED_SESSIONS_LIMIT, MAX_FILE_BYTES, SECTIONS, key, unique, id, clone, parseTerms, parseEditedTerms, validHashtag, validDate, sourceUrl, parseAccounts, normalizeAccountSources, normalizeReviews, activeTerms, inspectTerm, qualityReport, bulkUpdateReviews, analyzeLibraryOverlap, validateCategory, validateCategories, parseArchive, readCategoryFiles, mergeCategories, parseResponse, makePrompt, collectTerms, literal, PLATFORMS, normalizePlatform, platformLabel, normalizeOptions, editableOptions, searchUrl, buildPlan, countActiveFilters, isSessionStale, defaultDraft, validateSavedSession, validateSavedSessions, validateState, categoryArchive, webLibraryArchive, backupArchive, safetyBackup, validateSample, summarizeSamples, samplesSummaryCSV, csvCell, planCSV, StorageManager, XTab };
+  return { sliceSafe, recoverInactiveOptions, resetSearchOptions, reviewTermUrl, GOOGLE_LIMITS, LIMIT, SAVED_SESSIONS_LIMIT, MAX_FILE_BYTES, SECTIONS, key, unique, id, clone, parseTerms, parseEditedTerms, validHashtag, validDate, sourceUrl, parseAccounts, normalizeAccountSources, normalizeReviews, activeTerms, inspectTerm, qualityReport, bulkUpdateReviews, analyzeLibraryOverlap, validateCategory, validateCategories, parseArchive, readCategoryFiles, mergeCategories, parseResponse, makePrompt, collectTerms, literal, PLATFORMS, normalizePlatform, platformLabel, normalizeOptions, editableOptions, searchUrl, buildPlan, countActiveFilters, isSessionStale, defaultDraft, validateSavedSession, validateSavedSessions, validateState, categoryArchive, webLibraryArchive, backupArchive, safetyBackup, validateSample, summarizeSamples, samplesSummaryCSV, csvCell, planCSV, StorageManager, XTab };
 });

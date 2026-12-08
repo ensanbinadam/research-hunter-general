@@ -35,7 +35,7 @@
   }
   function scheduleSave() { clearTimeout(saveTimer); $('saveStatus').lastElementChild.textContent = writeBlocked ? 'الحفظ متوقف' : 'جارٍ الحفظ…'; saveTimer = setTimeout(saveNow, 450); }
   function changed(message) { renderLibrary(); renderChoices(); renderOverview(); renderPlan(); scheduleSave(); if (message) toast(message); }
-  function showDialog(id) { dialogOpeners.set(id, document.activeElement); $(id).showModal(); document.body.classList.add('dialog-open'); }
+  function showDialog(id) { const dialog = $(id); if (dialog.open) return; dialogOpeners.set(id, document.activeElement); dialog.showModal(); document.body.classList.add('dialog-open'); }
   function closeDialog(id, force = false) {
     if (!force && id === 'reviewDialog' && researchUI?.confirmCloseReview?.()) return;
     $(id).close(); if (!document.querySelector('dialog[open]')) document.body.classList.remove('dialog-open');
@@ -72,7 +72,7 @@
     $('statTerms').textContent = C.unique(state.categories.flatMap(C.activeTerms)).length;
     $('selectedCount').textContent = state.selected.length + ' محدد';
   }
-  function filteredCategories(filter) { const k = C.key(filter); return state.categories.filter(c => C.key([c.title, c.description, ...c.terms].join(' ')).includes(k)); }
+  function filteredCategories(filter) { const k = C.key(filter); return !k ? state.categories : state.categories.filter(c => C.key(c.title).includes(k) || C.key(c.description).includes(k) || c.terms.some(term => C.key(term).includes(k))); }
   function renderChoices() {
     const list = $('categoryChoices'); list.replaceChildren(); const visible = filteredCategories($('categoryFilter').value);
     for (const c of visible) {
@@ -139,7 +139,7 @@
     $('roundTable').classList.toggle('show-terms', $('showRoundTerms').checked);
     const openedKey = (session.opened || []).join(',');
     if (renderedSession === session) { if (renderedIndex !== session.index || renderedOpenedKey !== openedKey) renderSessionPosition(plan); return; }
-    const rows = $('roundRows'); rows.replaceChildren();
+    const rows = $('roundRows'), fragment = document.createDocumentFragment();
     for (const [index, batch] of plan.batches.entries()) {
       const row = node('tr'), number = node('th'), content = node('td', 'round-content'), action = node('td');
       row.dataset.roundIndex = index; number.scope = 'row';
@@ -150,8 +150,9 @@
       // Leave native navigation and Ctrl/Meta/middle-click behavior entirely to the browser.
       link.addEventListener('click', () => selectBatch(index, true));
       link.addEventListener('auxclick', event => { if (event.button === 1) selectBatch(index, true); });
-      action.append(link); row.append(number, content, action); rows.append(row);
+      action.append(link); row.append(number, content, action); fragment.append(row);
     }
+    rows.replaceChildren(fragment);
     renderedSession = session; renderSessionPosition(plan);
   }
   function renderSessionPosition(plan) {
@@ -187,20 +188,21 @@
     if (state.categories.length >= C.LIMIT) return toast(`بلغت المكتبة الحد الأقصى (${C.LIMIT} تصنيفًا). احذف أو ادمج تصنيفًا أولًا.`);
     const source = state.categories.find(c => c.id === id); if (!source) return;
     const copyCat = C.clone(source); copyCat.id = C.id();
-    let title = (source.title.slice(0, 58) + ' (نسخة)').slice(0, 65), n = 2;
-    while (state.categories.some(c => C.key(c.title) === C.key(title))) { const tail = ` (نسخة ${n++})`; title = source.title.slice(0, 65 - tail.length) + tail; }
+    let title = C.sliceSafe(source.title, 58) + ' (نسخة)', n = 2;
+    while (state.categories.some(c => C.key(c.title) === C.key(title))) { const tail = ` (نسخة ${n++})`; title = C.sliceSafe(source.title, 65 - tail.length) + tail; }
     copyCat.title = title;
     const idx = state.categories.findIndex(c => c.id === id);
     const next = [...state.categories]; next.splice(idx + 1, 0, C.validateCategory(copyCat));
     state.categories = C.validateCategories(next); changed(`نُسخ التصنيف باسم «${copyCat.title}».`);
   }
   function renderLibrary() {
-    const list = $('libraryList'), statusFilter = $('libraryStatusFilter').value; list.replaceChildren();
+    const list = $('libraryList'), statusFilter = $('libraryStatusFilter').value, reports = new Map(); list.replaceChildren();
+    const reportFor = c => { if (!reports.has(c.id)) reports.set(c.id, C.qualityReport(c)); return reports.get(c.id); };
     const visible = filteredCategories($('libraryFilter').value).filter(c => {
       if (statusFilter === 'all') return true;
       if (statusFilter === 'preset') return !!c.preset;
       if (statusFilter === 'exportSelected') return state.exportSelected.includes(c.id);
-      const report = C.qualityReport(c);
+      const report = reportFor(c);
       if (statusFilter === 'unreviewed') return report.candidate > 0;
       if (statusFilter === 'alerts') return report.alerts.length > 0;
       return true;
@@ -213,7 +215,7 @@
       for (const b of [review, edit, preset, dup, search, del]) b.type = 'button';
       review.setAttribute('aria-label', 'مراجعة ' + c.title); preset.setAttribute('aria-label', 'قالب بحث ' + c.title); dup.setAttribute('aria-label', 'نسخ ' + c.title);
       review.addEventListener('click', () => researchUI.review(c.id)); preset.addEventListener('click', () => researchUI.preset(c.id)); dup.addEventListener('click', () => duplicateCategory(c.id));
-      const report = C.qualityReport(c), quality = node('div', 'library-quality', `${report.reviewed} راجعتُها · ${report.excluded} مستبعدة${report.alerts.length ? ` · ${report.alerts.length} تنبيهات صياغة` : ''}`);
+      const report = reportFor(c), quality = node('div', 'library-quality', `${report.reviewed} راجعتُها · ${report.excluded} مستبعدة${report.alerts.length ? ` · ${report.alerts.length} تنبيهات صياغة` : ''}`);
       const exportChoice = node('label', 'library-export-choice'), check = node('input'); check.type = 'checkbox'; check.checked = state.exportSelected.includes(c.id); check.setAttribute('aria-label', 'تصدير ' + c.title); exportChoice.append(check, node('span', '', 'اختيار للتصدير'));
       check.addEventListener('change', () => { state.exportSelected = check.checked ? [...new Set([...state.exportSelected, c.id])] : state.exportSelected.filter(id => id !== c.id); card.classList.toggle('export-selected', check.checked); renderExportSelection(); scheduleSave(); });
       edit.setAttribute('aria-label', 'تحرير ' + c.title); del.setAttribute('aria-label', 'حذف ' + c.title); search.setAttribute('aria-label', 'البحث بتصنيف ' + c.title);
@@ -297,20 +299,27 @@
     for (const s of C.SECTIONS) {
       const g = state.draft.groups[s.key], terms = C.parseTerms(g.terms); if (!g.include || !terms.length) continue;
       if (terms.some(t => s.hashtag ? !C.validHashtag(t) : t.startsWith('#'))) throw Error(`راجع مجموعة «${s.label}»: توجد عبارة في غير موضعها أو هاشتاق غير صالح.`);
-      const draft = state.draft, usePreset = draft.platform !== 'all' || draft.selectedAccounts.length || draft.useExclusions && draft.exclusions.length;
-      categories.push(C.validateCategory({ id: C.id(), title: g.title, description: g.description.trim() || g.title, symbol: s.symbol, language: s.language, terms, reviews: C.normalizeReviews(draft.evidence, terms), accountSources: draft.accounts.filter(a => draft.selectedAccounts.includes(a.handle)), ...(usePreset ? { preset: C.normalizeOptions({ platform: draft.platform === 'all' ? 'x' : draft.platform, accounts: draft.selectedAccounts, exclude: draft.useExclusions ? draft.exclusions.join('\n') : '', googleExclude: draft.platform === 'google' && draft.useExclusions ? draft.exclusions.join('\n') : '' }) } : {}) }));
+      const draft = state.draft, presetPlatform = draft.platform === 'all' ? state.options.platform : draft.platform, usePreset = draft.platform !== 'all' || draft.selectedAccounts.length || draft.useExclusions && draft.exclusions.length;
+      categories.push(C.validateCategory({ id: C.id(), title: g.title, description: g.description.trim() || g.title, symbol: s.symbol, language: s.language, terms, reviews: C.normalizeReviews(draft.evidence, terms), accountSources: draft.accounts.filter(a => draft.selectedAccounts.includes(a.handle)), ...(usePreset ? { preset: C.normalizeOptions({ platform: presetPlatform, accounts: presetPlatform === 'x' ? draft.selectedAccounts : [], exclude: presetPlatform === 'x' && draft.useExclusions ? draft.exclusions.join('\n') : '', googleExclude: presetPlatform === 'google' && draft.useExclusions ? draft.exclusions.join('\n') : '' }) } : {}) }));
     }
     if (!categories.length) throw Error('أدخل عبارات في مجموعة واحدة على الأقل، واختر تضمينها.'); return categories;
   }
   function saveGenerated(goSearch, goReview = false) {
     try {
-      const incoming = generatedCategories(), result = C.mergeCategories(state.categories, incoming); state.categories = result.categories;
+      const incoming = generatedCategories(), result = C.mergeCategories(state.categories, incoming);
       const ids = result.targetIds;
+      let nextOptions;
       if (goSearch) {
+        const target = state.draft.platform === 'all' ? state.options.platform : state.draft.platform;
+        const base = C.normalizeOptions(C.recoverInactiveOptions({ ...state.options, platform: target }, lastValidOptions).options);
         const langs = new Set(incoming.map(c => c.language));
         const inferredLang = langs.size === 1 && (langs.has('ar') || langs.has('en')) ? [...langs][0] : 'all';
-        state.selected = ids; state.extra = ''; state.options = C.normalizeOptions({ platform: state.draft.platform === 'all' ? state.options.platform : state.draft.platform, batchSize: state.options.batchSize, googleBatchSize: state.options.googleBatchSize, googleMatch: state.options.googleMatch, googleSite: state.options.googleSite, googleExclude: state.draft.platform === 'google' && state.draft.useExclusions ? state.draft.exclusions.join('\n') : '', accounts: state.draft.selectedAccounts, exclude: state.draft.useExclusions ? state.draft.exclusions.join('\n') : '', language: inferredLang }); syncSearchFields();
+        const exclusions = state.draft.useExclusions ? state.draft.exclusions.join('\n') : '';
+        nextOptions = C.normalizeOptions({ ...base, language: inferredLang, accounts: target === 'x' ? state.draft.selectedAccounts : base.accounts, exclude: target === 'x' ? exclusions : base.exclude, googleExclude: target === 'google' ? exclusions : base.googleExclude });
       }
+      // Commit categories and selection only after all proposed settings validate.
+      state.categories = result.categories;
+      if (goSearch) { state.selected = ids; state.extra = ''; state.options = nextOptions; lastValidOptions = C.clone(nextOptions); syncSearchFields(); }
       changed(`أُضيفت المجموعات إلى المكتبة${result.merged ? ' مع دمج المتشابه' : ''}${result.renamed ? ' مع تمييز الأسماء المتشابهة' : ''}.`);
       if (goSearch) location.hash = 'search'; else if (goReview && ids.length) { location.hash = 'library'; route(); researchUI.review(ids[0]); }
     } catch (e) { toast(e.message); }
@@ -318,7 +327,7 @@
   function openImport() { stagedFiles = []; importResult = null; $('importFiles').value = ''; $('collisionMode').value = 'merge'; $('importError').hidden = true; updateImportPreview(); showDialog('importDialog'); }
   function updateImportPreview() {
     $('importFileList').replaceChildren();
-    for (const [i, file] of stagedFiles.entries()) { const row = node('div', 'file-row'), name = node('bdi', '', file.name + (file.error ? ' · ' + file.error : ' · ' + file.categories.length + ' تصنيفًا')), remove = node('button', '', '×'); remove.setAttribute('aria-label', 'إزالة الملف ' + file.name); remove.addEventListener('click', () => { stagedFiles.splice(i, 1); updateImportPreview(); }); row.append(name, remove); $('importFileList').append(row); }
+    for (const [i, file] of stagedFiles.entries()) { const row = node('div', 'file-row'), name = node('bdi', '', file.name + (file.error ? ' · ' + file.error : ' · ' + file.categories.length + ' تصنيفًا')), remove = node('button', '', '×'); remove.type = 'button'; remove.setAttribute('aria-label', 'إزالة الملف ' + file.name); remove.addEventListener('click', () => { stagedFiles.splice(i, 1); updateImportPreview(); }); row.append(name, remove); $('importFileList').append(row); }
     importResult = null; $('applyImport').disabled = true; $('importError').hidden = true;
     if (importBusy) { $('importPreview').textContent = 'جارٍ قراءة الملفات…'; return; }
     if (!stagedFiles.length) { $('importPreview').textContent = 'اختر ملفات لرؤية النتيجة. مكتبتك الحالية تبقى ضمن الدمج.'; return; }
@@ -360,14 +369,18 @@
       const updateBtn = node('button', 'button ghost small', 'تحديث بالحالية'); updateBtn.type = 'button'; updateBtn.disabled = !state.session;
       updateBtn.addEventListener('click', () => {
         if (!state.session) return;
-        const updated = C.validateSavedSession({ ...C.clone(state.session), id: s.id, name: s.name, savedAt: new Date().toISOString() });
-        state.savedSessions = C.validateSavedSessions(state.savedSessions.map(x => x.id === s.id ? updated : x));
-        renderSavedSessionsBadge(); renderSavedSessionsList(); saveNow();
-        toast(`حُدّثت الجلسة «${s.name}» بالتقدم الحالي.`);
+        try {
+          const updated = C.validateSavedSession({ ...C.clone(state.session), id: s.id, name: s.name, savedAt: new Date().toISOString() });
+          state.savedSessions = C.validateSavedSessions(state.savedSessions.map(x => x.id === s.id ? updated : x));
+          resumedSessionName = s.name;
+          renderSavedSessionsBadge(); renderSavedSessionsList(); renderPlan(); saveNow();
+          toast(`حُدّثت الجلسة «${s.name}» بالتقدم الحالي.`);
+        } catch (error) { toast(error.message); }
       });
       const delBtn = node('button', 'text-button danger-text', 'حذف'); delBtn.type = 'button';
       delBtn.addEventListener('click', () => confirmAction('حذف جلسة محفوظة', `سيُحذف سجل الجلسة «${s.name}» فقط؛ تبقى تصنيفاتك في المكتبة.`, () => {
         state.savedSessions = state.savedSessions.filter(x => x.id !== s.id);
+        if (resumedSessionName === s.name) { resumedSessionName = ''; renderPlan(); }
         renderSavedSessionsBadge(); renderSavedSessionsList(); saveNow(); toast('حُذفت الجلسة المحفوظة.');
       }));
       actions.append(resumeBtn, updateBtn, delBtn);
@@ -378,7 +391,7 @@
   function openSaveSessionDialog() {
     if (!state.session) return toast('جهّز جولات البحث أولًا قبل حفظ الجلسة.');
     const chosenTitles = state.categories.filter(c => state.selected.includes(c.id)).map(c => c.title).slice(0, 2);
-    const defaultName = (chosenTitles.length ? chosenTitles.join(' + ') : `جلسة ${dateStamp()}`).slice(0, 65);
+    const defaultName = C.sliceSafe(resumedSessionName || (chosenTitles.length ? chosenTitles.join(' + ') : `جلسة ${dateStamp()}`), 65);
     $('sessionNameInput').value = defaultName; $('saveSessionError').hidden = true;
     showDialog('saveSessionDialog'); $('sessionNameInput').focus(); $('sessionNameInput').select();
   }
@@ -393,7 +406,8 @@
       const record = C.validateSavedSession({ ...C.clone(state.session), id: existing ? existing.id : C.id(), name, savedAt: new Date().toISOString() });
       const next = existing ? list.map(s => s.id === existing.id ? record : s) : [...list, record];
       state.savedSessions = C.validateSavedSessions(next);
-      closeDialog('saveSessionDialog'); renderSavedSessionsBadge(); saveNow();
+      resumedSessionName = record.name;
+      closeDialog('saveSessionDialog'); renderSavedSessionsBadge(); renderPlan(); saveNow();
       toast(existing ? `حُدّثت الجلسة «${record.name}».` : `حُفظت الجلسة «${record.name}».`);
     } catch (error) { $('saveSessionError').textContent = error.message; $('saveSessionError').hidden = false; }
   });
@@ -434,17 +448,21 @@
     if (opener && opener.isConnected && typeof opener.focus === 'function' && !opener.closest('[hidden]')) opener.focus();
   });
   $('confirmAction').addEventListener('click', () => { const entry = pendingConfirm; pendingConfirm = null; closeDialog('confirmDialog'); try { if (entry?.action) entry.action(); } catch (error) { toast(error.message || 'تعذر إتمام العملية. لم نتابع الاستبدال.'); } });
-  for (const [field, name] of Object.entries(searchFields)) $(field).addEventListener('change', () => { state.options[name] = $(field).type === 'checkbox' ? $(field).checked : ['batchSize', 'videoBatchSize', 'googleBatchSize'].includes(name) ? Number($(field).value) : $(field).value; renderPlan(); scheduleSave(); });
+  for (const [field, name] of Object.entries(searchFields)) $(field).addEventListener('change', () => {
+    state.options[name] = $(field).type === 'checkbox' ? $(field).checked : ['batchSize', 'videoBatchSize', 'googleBatchSize'].includes(name) ? Number($(field).value) : $(field).value;
+    if (name === 'platform') { const recovered = C.recoverInactiveOptions(state.options, lastValidOptions); state.options = recovered.options; syncSearchFields(); if (recovered.repaired.length) toast('أُعيدت الحقول غير الصالحة في ' + recovered.repaired.join('، ') + ' إلى آخر إعدادات سليمة.'); }
+    renderPlan(); scheduleSave();
+  });
   // Text filters update without waiting for blur.
   for (const field of ['account', 'searchExclude', 'requiredTerms', 'googleSite', 'googleExclude']) $(field).addEventListener('input', () => { state.options[searchFields[field]] = $(field).value; schedulePlan(); scheduleSave(); });
   $('extraTerms').addEventListener('input', () => { state.extra = $('extraTerms').value; schedulePlan(); scheduleSave(); });
-  $('resetFilters').addEventListener('click', () => { state.options = state.options.platform === 'google' ? C.normalizeOptions({ ...state.options, googleBatchSize: 4, googleMatch: 'words', googleSite: '', googleExclude: '' }) : state.options.platform !== 'x' ? C.normalizeOptions({ ...state.options, videoBatchSize: 1 }) : C.normalizeOptions({ platform: 'x', videoBatchSize: state.options.videoBatchSize }); state.extra = ''; lastValidOptions = C.normalizeOptions(state.options); syncSearchFields(); renderPlan(); scheduleSave(); toast('أُعيد ضبط مرشحات البحث.'); });
+  $('resetFilters').addEventListener('click', () => { try { const options = C.resetSearchOptions(state.options, lastValidOptions); state.options = options; state.extra = ''; lastValidOptions = C.clone(options); syncSearchFields(); renderPlan(); scheduleSave(); toast('أُعيد ضبط مرشحات المنصة الحالية؛ حُفظت إعدادات المنصات الأخرى.'); } catch (error) { toast(error.message); } });
   $('categoryFilter').addEventListener('input', renderChoices); $('libraryFilter').addEventListener('input', renderLibrary); $('libraryStatusFilter').addEventListener('change', renderLibrary);
   $('selectVisible').addEventListener('click', () => { state.selected = [...new Set([...state.selected, ...filteredCategories($('categoryFilter').value).map(c => c.id)])]; changed(); });
   $('clearSelection').addEventListener('click', () => { state.selected = []; changed(); });
   $('startSearch').addEventListener('click', startSearch);
-  $('previousBatch').addEventListener('click', () => selectBatch(state.session.index - 1, false));
-  $('nextBatch').addEventListener('click', () => selectBatch(state.session.index + 1, false));
+  $('previousBatch').addEventListener('click', () => { if (state.session) selectBatch(state.session.index - 1, false); });
+  $('nextBatch').addEventListener('click', () => { if (state.session) selectBatch(state.session.index + 1, false); });
   $('reopenBatch').addEventListener('click', () => { if (state.session) selectBatch(state.session.index, true); });
   $('reopenBatch').addEventListener('auxclick', event => { if (event.button === 1 && state.session) selectBatch(state.session.index, true); });
   $('clearOpenedRounds').addEventListener('click', () => { if (!state.session) return; delete state.session.opened; renderSessionPosition(savedPlan()); saveNow(); toast('مُسحت علامات فتح الجولات.'); });
@@ -501,10 +519,11 @@
     }
     if (anyDialog) return;
     const tag = document.activeElement?.tagName, editable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable;
-    if (e.altKey && !e.ctrlKey && !e.metaKey && ['1', '2', '3', '4'].includes(e.key)) {
-      e.preventDefault(); location.hash = ['search', 'library', 'generator', 'backup'][Number(e.key) - 1]; return;
+    const navDigit = /^[1-4]$/.test(e.key) ? Number(e.key) : /^Digit[1-4]$/.test(e.code || '') ? Number(e.code.slice(5)) : 0;
+    if (e.altKey && !e.ctrlKey && !e.metaKey && navDigit) {
+      e.preventDefault(); location.hash = ['search', 'library', 'generator', 'backup'][navDigit - 1]; return;
     }
-    if (!editable && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === '?') { e.preventDefault(); showDialog('shortcutsDialog'); }
+    if (!editable && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === '?' || e.key === '؟')) { e.preventDefault(); showDialog('shortcutsDialog'); }
   });
   window.addEventListener('hashchange', () => { route(); window.scrollTo({ top: 0 }); }); window.addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
   window.addEventListener('storage', e => { if (e.key === storage.name || e.key === null) { writeBlocked = true; warn('تغيّرت المكتبة في تبويب آخر. أوقفنا الحفظ هنا لتجنّب الكتابة فوقها. نزّل نسختك الحالية، ثم أعد تحميل الصفحة.'); saveNow(); } });

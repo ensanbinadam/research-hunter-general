@@ -3,7 +3,7 @@
   window.HunterResearchUI = function (hooks) {
     const { C, $, node, getState, getLastValidOptions, savedPlan, changed, scheduleSave, toast, showDialog, closeDialog, confirmAction, xTab, download, planned, syncSearchFields, route, onReviewDirtyChange = () => {} } = hooks;
     let notifiedReviewDirty = false;
-    let presetId = null, savedReviewSnapshot = null, activeCategoryId = '', activeTermKey = '', activeFilter = 'all', activeFind = '';
+    let presetId = null, presetOriginOptions = null, savedReviewSnapshot = null, activeCategoryId = '', activeTermKey = '', activeFilter = 'all', activeFind = '';
     const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
     const button = (text, action, className = 'button ghost small') => { const b = node('button', className, text); b.type = 'button'; b.addEventListener('click', action); return b; };
     const link = (text, url) => { const a = node('a', '', text); a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
@@ -101,14 +101,14 @@
       const index = $('reviewTerm').selectedIndex; $('reviewPrevious').disabled = !term || index < 1; $('reviewNext').disabled = !term || index >= $('reviewTerm').options.length - 1;
       syncSourceLink();
       let termUrl = '';
-      if (term) { try { termUrl = C.searchUrl(getState().options.platform === 'x' ? '(' + C.literal(term) + ')' : term, 'latest', getState().options.platform); } catch { termUrl = ''; } }
+      if (term) { try { termUrl = C.reviewTermUrl(term, getState().options); } catch { termUrl = ''; } }
       $('reviewXLink').hidden = !termUrl; $('reviewSearchX').disabled = !termUrl;
       $('reviewXLink').textContent = 'فتح المصطلح في ' + C.platformLabel(getState().options.platform);
       $('reviewSearchX').textContent = 'افحص في ' + C.platformLabel(getState().options.platform);
       if (termUrl) $('reviewXLink').href = termUrl; else $('reviewXLink').removeAttribute('href');
     }
     function syncSourceLink() {
-      try { const url = C.sourceUrl($('reviewSource').value.trim()); $('reviewSourceLink').hidden = !url; if (url) $('reviewSourceLink').href = url; }
+      try { const url = C.sourceUrl($('reviewSource').value.trim()); $('reviewSourceLink').hidden = !url; if (url) $('reviewSourceLink').href = url; else $('reviewSourceLink').removeAttribute('href'); }
       catch { $('reviewSourceLink').hidden = true; $('reviewSourceLink').removeAttribute('href'); }
     }
     function saveCurrentReview(overrideStatus = null, advanceNext = false) {
@@ -117,7 +117,9 @@
         const status = overrideStatus || $('reviewStatus').value;
         const nextOption = advanceNext ? ($('reviewTerm').options[$('reviewTerm').selectedIndex + 1]?.value || '') : C.key(term);
         const entry = { term, status, sourceUrl: $('reviewSource').value.trim(), checkedAt: $('reviewDate').value || (status === 'candidate' ? '' : today()), note: $('reviewNote').value };
-        const updated = C.validateCategory({ ...c, reviews: [...(c.reviews || []).filter(r => C.key(r.term) !== C.key(term)), entry] });
+        const reviews = (c.reviews || []).filter(r => C.key(r.term) !== C.key(term));
+        if (entry.status !== 'candidate' || entry.sourceUrl || entry.checkedAt || entry.note) reviews.push(entry);
+        const updated = C.validateCategory({ ...c, reviews });
         getState().categories = getState().categories.map(x => x.id === c.id ? updated : x);
         savedReviewSnapshot = null; updateReviewDirty();
         const statusMsg = status === 'excluded' ? 'استُبعد المصطلح من البحث والتصدير للإضافة.' : status === 'reviewed' ? 'سُجّل المصطلح ملائمًا.' : 'حُفظت المراجعة.';
@@ -158,7 +160,7 @@
     });
     $('reviewSearchX').addEventListener('click', () => {
       const term = currentTerm(); if (!term) return;
-      try { toast(xTab.navigate(C.searchUrl(getState().options.platform === 'x' ? '(' + C.literal(term) + ')' : term, 'latest', getState().options.platform)) ? 'فُتح بحث المصطلح للمراجعة اليدوية. احفظ حكمك بعد العودة.' : 'تعذر فتح التبويب. استخدم رابط بحث المصطلح.'); }
+      try { toast(xTab.navigate(C.reviewTermUrl(term, getState().options)) ? 'فُتح بحث المصطلح للمراجعة اليدوية. احفظ حكمك بعد العودة.' : 'تعذر فتح التبويب. استخدم رابط بحث المصطلح.'); }
       catch (error) { toast(error.message); }
     });
     $('termReviewForm').addEventListener('submit', e => { e.preventDefault(); saveCurrentReview(null, false); });
@@ -217,12 +219,21 @@
       presetPlatformHint.textContent = google ? 'تُربط بدائل Google بـ OR وتُقسّم الدفعات الطويلة بهامش محافظ يشمل الموقع والاستبعادات. الكلمات المفتوحة افتراضية، والاقتباس خيار لتقييد العبارة. تبقى إعدادات المنصات الأخرى محفوظة.' : 'في يوتيوب وتيك توك تُجمع مصطلحات الدفعة بمسافات، مع بقاء # والشرطة السفلية للهاشتاقات. اختر 1 لفحص كل مصطلح مستقلًا؛ تبقى إعدادات X محفوظة.';
       $('presetXHint').hidden = general;
     }
-    $('preset_platform').addEventListener('change', syncPresetPlatform);
+    function readPresetFields() { return Object.fromEntries(presetSchema.map(([name, , type]) => [name, type === 'checkbox' ? $('preset_' + name).checked : $('preset_' + name).value])); }
+    $('preset_platform').addEventListener('change', () => {
+      const recovered = C.recoverInactiveOptions(readPresetFields(), presetOriginOptions);
+      if (recovered.repaired.length) {
+        for (const [name, , type] of presetSchema) { const input = $('preset_' + name), value = recovered.options[name]; if (type === 'checkbox') input.checked = value; else input.value = Array.isArray(value) ? value.join(', ') : value; }
+        toast('أُعيدت الحقول غير الصالحة في المنصة السابقة إلى إعدادات القالب المحفوظة.');
+      }
+      syncPresetPlatform();
+    });
     function preset(id) {
       const c = getState().categories.find(c => c.id === id); if (!c) return; presetId = id;
       let options;
       try { options = C.editableOptions(c.preset || getState().options); }
       catch { options = C.editableOptions(getLastValidOptions ? getLastValidOptions() : undefined); }
+      presetOriginOptions = C.clone(options);
       $('presetCategoryName').textContent = c.title; $('presetError').hidden = true;
       for (const [name, , type] of presetSchema) { const el = $('preset_' + name); if (type === 'checkbox') el.checked = options[name]; else el.value = name === 'accounts' ? options.accounts.join(', ') : options[name]; }
       syncPresetPlatform(); $('removePreset').disabled = !c.preset; showDialog('presetDialog');
@@ -233,8 +244,9 @@
     function savePreset(use) {
       try {
         const c = getState().categories.find(c => c.id === presetId); if (!c) return;
-        const raw = {}; for (const [name, , type] of presetSchema) raw[name] = type === 'checkbox' ? $('preset_' + name).checked : $('preset_' + name).value;
-        const options = C.normalizeOptions(raw); C.buildPlan(['اختبار'], options);
+        const raw = readPresetFields();
+        const recovered = C.recoverInactiveOptions(raw, presetOriginOptions);
+        const options = C.normalizeOptions(recovered.options); C.buildPlan(['اختبار'], options);
         const updated = C.validateCategory({ ...c, preset: options }); getState().categories = getState().categories.map(x => x.id === c.id ? updated : x); closeDialog('presetDialog'); changed('حُفظ قالب البحث.'); if (use) applyPreset(updated);
       } catch (error) { $('presetError').textContent = error.message; $('presetError').hidden = false; }
     }
@@ -269,7 +281,7 @@
       try {
         if (!state.session) throw Error('ابدأ جولة بحث حتى تُربط العينة بدفعتها الحالية.');
         if (state.samples.length >= 100) throw Error('بلغ السجل 100 مراجعة. صدّره ثم احذف سجلًا قديمًا قبل إضافة آخر.');
-        const plan = C.buildPlan(state.session.terms, state.session.options), batch = plan.batches[state.session.index];
+        const plan = savedPlan() || C.buildPlan(state.session.terms, state.session.options), batch = plan.batches[state.session.index];
         const item = C.validateSample({ label: $('sampleLabel').value, reviewed: Number($('sampleReviewed').value), relevant: Number($('sampleRelevant').value), note: $('sampleNote').value, query: batch.query, type: plan.options.type, platform: plan.options.platform });
         state.samples.push(item); scheduleSave(); $('sampleReviewed').value = ''; $('sampleRelevant').value = ''; renderSamples(); toast('سُجلت ملاءمة العينة التي راجعتها.');
       } catch (error) { toast(error.message); }
