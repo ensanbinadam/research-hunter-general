@@ -24,13 +24,13 @@ test('generation collection and combined strategies never claim verified popular
  for(const strategy of ['collect','both']){const p=C.buildDirectSearchPrompt(draft({strategy}));assert.match(p,/بالبحث عبر الإنترنت|بالبحث|البحث عبر الإنترنت/);assert.match(p,/لا تختلق شواهد أو إحصاءات/);assert.match(p,/خارج الكتلة/);}
 });
 test('all predefined totals and strict custom bounds are supported without per-section multiplication',()=>{
- for(const count of ['25','50','75','100','150','200','300','500'])assert.match(C.buildDirectSearchPrompt(draft({count})),new RegExp('"العدد_الإجمالي_المستهدف": '+count));
- for(const customCount of ['1','2000'])assert.ok(C.buildDirectSearchPrompt(draft({count:'custom',customCount})));
+ for(const count of ['25','50','75','100','150','200','300','500']){const p=C.buildDirectSearchPrompt(draft({count}));assert.match(p,new RegExp('"العدد_الإجمالي_المستهدف": '+count));assert.ok(p.includes('لا تتجاوز '+count+' مصطلحًا إجمالًا'));}
+ for(const customCount of ['1','2000'])assert.ok(C.buildDirectSearchPrompt(draft({count:'custom',customCount})).includes('لا تتجاوز '+customCount+' مصطلحًا إجمالًا'));
  for(const customCount of ['','0','2001','-5','1.5','2e2','Infinity','abc'])assert.throws(()=>C.buildDirectSearchPrompt(draft({count:'custom',customCount})),/2000/);
  assert.match(C.buildDirectSearchPrompt(draft()),/إجمالي جميع المصطلحات معًا/);assert.match(C.buildDirectSearchPrompt(draft()),/لا تستكمل العدد بحشو/);
 });
 test('details exclusions and mandatory plain output constraints appear in the generated prompt',()=>{
- const p=C.buildDirectSearchPrompt(draft({details:'مدارس المملكة في 2026',exclude:'الدعاية والإعلانات'}));for(const s of ['مدارس المملكة في 2026','الدعاية والإعلانات','لا تستخدم JSON أو CSV أو جداول','لا تكرر المصطلحات','OR أو AND','الشرطة السفلية','لا تقسّم الإجابة','لا روابط أو شروحات','لا تخترع حقائق'])assert.ok(p.includes(s),s);
+ const p=C.buildDirectSearchPrompt(draft({details:'مدارس المملكة في 2026',exclude:'الدعاية والإعلانات'}));for(const s of ['مدارس المملكة في 2026','الدعاية والإعلانات','لا تستخدم JSON أو CSV أو جداول','لا تكرر المصطلحات','OR أو AND','الشرطة السفلية','لا تقسّم الإجابة','لا روابط أو شروحات','لا تخترع حقائق','مستقلًا بذاته','سياقًا كافيًا','التمييز بين الفصل الدراسي وفصل من كتاب','بعد إزالة التكرار','النوع واللغة المختارين'])assert.ok(p.includes(s),s);
 });
 test('draft signature marks changed inputs stale while preserving user edits in output',()=>{
  const d=draft();d.prompt=C.buildDirectSearchPrompt(d);d.generatedFor=C.directPromptSignature(d);assert.equal(d.generatedFor,C.directPromptSignature(d));d.prompt+='\nتحرير يدوي';assert.equal(d.generatedFor,C.directPromptSignature(d));d.count='25';assert.notEqual(d.generatedFor,C.directPromptSignature(d));
