@@ -3117,3 +3117,28 @@ kbd {
 .search-mode-choices input:checked + span { font-weight: 800; color: var(--teal); }
 #directTerms { min-block-size: 150px; line-height: 1.9; }
 #directTermsCount { display: block; margin-block-start: 7px; font-weight: 700; }
+
+/* Direct prompt and optional library transfer use the existing theme tokens. */
+.direct-prompt-tools { margin-block: 16px; border: 1px solid var(--input-border); border-radius: 12px; }
+.direct-prompt-tools > summary { padding: 13px; min-block-size: 44px; cursor: pointer; font-weight: 700; }
+.direct-prompt-body { padding: 14px; border-block-start: 1px solid var(--border); }
+.direct-prompt-body .field, .direct-prompt-body .actions { margin-block: 12px; }
+.direct-prompt-body .form-grid { min-inline-size: 0; }
+.direct-actions { margin-block: 12px; }
+.conversion-rows { margin-block: 14px; }
+.conversion-term { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding-block: 8px; border-block-end: 1px solid var(--border); }
+.conversion-term > input[type="checkbox"] { inline-size: 18px; block-size: 18px; }
+.conversion-term > input[type="text"] { min-inline-size: 0; inline-size: 100%; }
+.conversion-term > input[placeholder="اسم المجموعة"] { grid-column: 2; }
+.conversion-term > small { grid-column: 2 / -1; }
+.conversion-preview { margin-block: 16px; overflow-wrap: anywhere; }
+.conversion-target-preview { margin-block: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.conversion-target-preview ul { max-block-size: 220px; overflow-y: auto; padding-inline-start: 24px; }
+.conversion-target-preview summary { cursor: pointer; font-weight: 700; }
+#directPromptOutput, #directClassificationPrompt { inline-size: 100%; min-block-size: 180px; line-height: 1.8; }
+@media (max-width: 600px) {
+  .direct-prompt-body .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .conversion-term { grid-template-columns: 22px minmax(0, 1fr); }
+  .conversion-term > button { grid-column: 2; justify-self: start; min-block-size: 44px; }
+  .direct-actions .button, .direct-prompt-body .button { min-block-size: 44px; }
+}
